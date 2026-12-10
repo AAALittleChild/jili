@@ -57,6 +57,36 @@ export function normalize(input) {
  * @param {string} input
  * @returns {string[]}
  */
+/**
+ * 对一个连续汉字串做正向最大匹配，同时回报「被词典覆盖了多少字」。
+ * 覆盖度用来判断一句话是不是已经是合法查询（合法就不该被"纠错"）。
+ * @param {string} run
+ * @returns {{tokens:string[], covered:number}}
+ */
+function segmentHan(run) {
+  const tokens = [];
+  let covered = 0;
+  let i = 0;
+
+  while (i < run.length) {
+    let matched = false;
+    const maxLen = Math.min(6, run.length - i);
+    for (let len = maxLen; len >= 2; len -= 1) {
+      const word = run.slice(i, i + len);
+      if (DICT.has(word)) {
+        if (!STOP.has(word)) tokens.push(word);
+        i += len;
+        covered += len;
+        matched = true;
+        break;
+      }
+    }
+    if (!matched) i += 1;
+  }
+
+  return { tokens, covered };
+}
+
 export function tokenize(input) {
   const text = normalize(input);
   if (!text) return [];
@@ -67,21 +97,7 @@ export function tokenize(input) {
   }
 
   for (const run of text.match(HAN) ?? []) {
-    let i = 0;
-    while (i < run.length) {
-      let matched = false;
-      const maxLen = Math.min(6, run.length - i);
-      for (let len = maxLen; len >= 2; len -= 1) {
-        const word = run.slice(i, i + len);
-        if (DICT.has(word)) {
-          if (!STOP.has(word)) tokens.push(word);
-          i += len;
-          matched = true;
-          break;
-        }
-      }
-      if (!matched) i += 1;
-    }
+    tokens.push(...segmentHan(run).tokens);
   }
 
   return tokens;
@@ -207,10 +223,18 @@ export function suggestCorrection(query) {
   if (text.length < 2) return null;
   if (DICT.has(text)) return null;
 
+  // 已经能被词典完整切分的，是合法查询，不是错字（例：去年的发票 → 去年的 + 发票）
+  const han = (text.match(HAN) ?? []).join("");
+  if (han.length > 0) {
+    const { covered } = segmentHan(han);
+    if (covered >= han.length) return null;
+  }
+
   let best = null;
   let bestDistance = Infinity;
   for (const word of DICT) {
     if (Math.abs(word.length - text.length) > 2) continue;
+    if (text.includes(word)) continue; // 不把查询自身的片段当成纠错
     const distance = editDistance(text, word);
     if (distance < bestDistance || (distance === bestDistance && best && word.length > best.length)) {
       best = word;

@@ -33,6 +33,18 @@ test("suggestCorrection: 「身份正」纠正为「身份证」", () => {
   assert.equal(suggestCorrection("身份正"), "身份证");
 });
 
+// 线上实测发现的 bug：多词查询被"纠正"成它的一个片段（去年的发票 → 去年的）
+test("suggestCorrection: 已能被词典完整切分的查询不做纠正", () => {
+  assert.equal(suggestCorrection("去年的发票"), null);
+  assert.equal(suggestCorrection("工资流水"), null);
+  assert.equal(suggestCorrection("项目周报"), null);
+});
+
+test("suggestCorrection: 建议不会把查询本身的一部分当成纠错", () => {
+  const suggested = suggestCorrection("去年的发票");
+  assert.ok(!suggested || !"去年的发票".includes(suggested), `建议不应是原查询的子串`);
+});
+
 test("suggestCorrection: 本来就对的不返回建议", () => {
   assert.equal(suggestCorrection("发票"), null);
   assert.equal(suggestCorrection("身份证"), null);
