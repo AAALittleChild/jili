@@ -160,5 +160,19 @@ test("renderTimeline: 空数据时不渲染空壳", () => {
   assert.equal(renderTimeline(null), "");
 });
 
+test("renderTimeline: 年份并排放在同一个横向容器里（而不是竖向堆叠）", () => {
+  const timeline = buildTimeline(SAMPLE_FILES);
+  const html = renderTimeline(timeline);
+
+  assert.ok(html.includes('class="tl-years"'), "需要一个横向容器 .tl-years");
+  const blocks = (html.match(/class="tl-year"/g) ?? []).length;
+  assert.equal(blocks, timeline.years.length, "每年一个块，且都放在这个容器里");
+
+  const wrapperStart = html.indexOf('class="tl-years"');
+  const firstYear = html.indexOf('class="tl-year"');
+  const lastYear = html.lastIndexOf('class="tl-year"');
+  assert.ok(wrapperStart < firstYear && lastYear > firstYear, "年份块应包在容器内");
+});
+
 console.log(`\n${pass} passed, ${failures.length} failed`);
 if (failures.length > 0) process.exit(1);

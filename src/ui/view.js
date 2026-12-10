@@ -322,7 +322,9 @@ ${bars}
 
   return `<section class="timeline">
   <h2>时间分布 <small>共 ${Number(timeline.total) || 0} 个文件 · 点柱子按月份筛选</small></h2>
+  <div class="tl-years">
 ${blocks}
+  </div>
 </section>`;
 }
 
