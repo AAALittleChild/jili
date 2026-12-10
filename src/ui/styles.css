@@ -292,7 +292,12 @@ code {
   flex-wrap: wrap;
 }
 
-.version { color: var(--line); font-variant-numeric: tabular-nums; }
+.version {
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  opacity: .85;
+}
 
 /* 时间分布：按年分组的月度柱状图 */
 .timeline-slot:empty { display: none; }
