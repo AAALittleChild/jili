@@ -2,7 +2,7 @@
  * 视图层：纯字符串渲染，不碰 DOM、不依赖浏览器。
  * 这样「界面渲染成什么样」也能在 Node 里被断言，而不是只能靠肉眼看。
  */
-import { classify, TYPE_LABEL, LEVEL_WEIGHT } from "../core/rules.mjs";
+import { classify, TYPE_LABEL, LEVEL_WEIGHT } from "../core/rules.js";
 
 const LEVEL_CLASS = { L1: "l1", L2: "l2", L3: "l3", L4: "l4" };
 

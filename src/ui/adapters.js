@@ -4,7 +4,7 @@
  * PC 端用 File System Access API（Chrome/Edge）。
  * Android 端以后写一个 SAF 版本，只要同样返回这个形状，内核不用改。
  */
-import { mapType } from "../core/rules.mjs";
+import { mapType } from "../core/rules.js";
 
 export const MAX_FILES = 5000;
 

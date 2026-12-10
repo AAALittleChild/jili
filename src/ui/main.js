@@ -2,9 +2,9 @@
  * 界面装配：只负责「读事件 → 调内核 → 用 view 渲染」。
  * 没有框架，没有构建步骤，浏览器直接跑 ES 模块。
  */
-import { search } from "../core/index.mjs";
-import { SAMPLE_FILES } from "../core/sample.mjs";
-import { classify } from "../core/rules.mjs";
+import { search } from "../core/index.js";
+import { SAMPLE_FILES } from "../core/sample.js";
+import { classify } from "../core/rules.js";
 import {
   renderFileList,
   renderResultCards,

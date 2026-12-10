@@ -11,8 +11,8 @@ import {
   computeStats,
   renderReport,
 } from "../src/ui/view.js";
-import { SAMPLE_FILES } from "./fixtures.mjs";
-import { search } from "../src/core/index.mjs";
+import { SAMPLE_FILES } from "./fixtures.js";
+import { search } from "../src/core/index.js";
 
 let pass = 0;
 const failures = [];

@@ -66,23 +66,25 @@ npm run check             # 9 个模块可加载性检查
 
 APK 版本（Capacitor + SAF）仍在计划里，但它需要 Android SDK 与 JDK 17，是目前唯一没做的平台工作。
 
+部署到 GitHub Pages 的步骤见 [DEPLOY.md](./DEPLOY.md)。
+
 ## 结构
 
 ```
 index.html              纯静态入口
 src/core/               内核：不碰 DOM、不碰浏览器，Node 与浏览器共用
-  text.mjs              归一化 / 分词 / 同义扩展 / 查询解析
-  rules.mjs             L1–L4 分级 + 文件类型映射
-  bm25.mjs              BM25 索引与打分
-  search.mjs            检索管线 + 逐条解释
-  sample.mjs            内置示例数据（演示与测试共用同一份）
+  text.js              归一化 / 分词 / 同义扩展 / 查询解析
+  rules.js             L1–L4 分级 + 文件类型映射
+  bm25.js              BM25 索引与打分
+  search.js            检索管线 + 逐条解释
+  sample.js            内置示例数据（演示与测试共用同一份）
 src/ui/
   view.js               纯字符串渲染（可在 Node 里断言）
   main.js               事件装配
   adapters.js           两个目录适配器：File System Access / webkitdirectory 回退
 public/icon.svg         应用图标
 manifest.webmanifest    PWA 清单（可添加到主屏幕）
-scripts/serve.mjs       零依赖静态服务器
+scripts/serve.js       零依赖静态服务器
 tests/                  5 套测试
 ```
 

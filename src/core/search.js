@@ -7,9 +7,9 @@
  *   attr     属性匹配度（年份 / 类型 / 大小等约束的满足比例）
  * 结果里带回 matchedTokens 与 reason，界面不需要再猜「它为什么排第一」。
  */
-import { normalize, tokenize, expand, parseQuery } from "./text.mjs";
-import { classify, TYPE_LABEL, LEVEL_WEIGHT } from "./rules.mjs";
-import { buildIndex, bm25Score } from "./bm25.mjs";
+import { normalize, tokenize, expand, parseQuery } from "./text.js";
+import { classify, TYPE_LABEL, LEVEL_WEIGHT } from "./rules.js";
+import { buildIndex, bm25Score } from "./bm25.js";
 
 /** 融合权重：默认以「词法命中」为重，规则与属性作为加分 */
 export const WEIGHTS = { lexical: 0.65, rule: 0.25, attr: 0.1 };

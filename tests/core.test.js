@@ -1,5 +1,5 @@
 /**
- * 内核测试 —— 零依赖，直接 `node tests/core.test.mjs` 跑。
+ * 内核测试 —— 零依赖，直接 `node tests/core.test.js` 跑。
  * 覆盖规格里的验收标准 1 与 2：分词 / 同义扩展 / 查询属性解析 /
  * BM25 排序 / 检索管线与解释 / 等级规则。
  */
@@ -14,8 +14,8 @@ import {
   buildIndex,
   bm25Score,
   search,
-} from "../src/core/index.mjs";
-import { SAMPLE_FILES } from "./fixtures.mjs";
+} from "../src/core/index.js";
+import { SAMPLE_FILES } from "./fixtures.js";
 
 let pass = 0;
 const failures = [];

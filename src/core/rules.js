@@ -2,7 +2,7 @@
  * 规则层：敏感分级 + 文件类型映射。
  * 每条判定都带回「命中了哪条规则」，界面据此展示证据（这是本项目的主张之一）。
  */
-import { normalize } from "./text.mjs";
+import { normalize } from "./text.js";
 
 /** 分级规则：自上而下匹配，命中即停 */
 const LEVEL_RULES = [

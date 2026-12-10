@@ -11,11 +11,11 @@
 
 | 模块 | 状态 | 证据 |
 |---|---|---|
-| 内核（分词/规则/BM25/检索/解释） | ✅ | `node tests/core.test.mjs` → 19 passed |
-| 验收查询（Top-3 命中） | ✅ | `node tests/acceptance.test.mjs` → 14/14 |
-| 视图渲染 | ✅ | `node tests/view.test.mjs` → 7 passed |
-| 界面装配（假 DOM） | ✅ | `node tests/ui.boot.test.mjs` → 5 passed |
-| 模块可加载性 | ✅ | `node scripts/check.mjs` → 9/9 |
+| 内核（分词/规则/BM25/检索/解释） | ✅ | `node tests/core.test.js` → 19 passed |
+| 验收查询（Top-3 命中） | ✅ | `node tests/acceptance.test.js` → 14/14 |
+| 视图渲染 | ✅ | `node tests/view.test.js` → 7 passed |
+| 界面装配（假 DOM） | ✅ | `node tests/ui.boot.test.js` → 5 passed |
+| 模块可加载性 | ✅ | `node scripts/check.js` → 9/9 |
 | 静态服务器 | ✅ | `http://127.0.0.1:4173` 实测 200 |
 | git 基线 | ✅ | 首个提交「内核: 分词/规则/BM25/检索管线」 |
 
@@ -38,7 +38,7 @@
 
 - **放弃 React + Vite，改零依赖原生 ES 模块**：因为「跑不起来」是这个项目的头号风险。
   代价是没有 JSX 与类型检查，收益是断网可加载、任意静态托管可部署。
-- **示例数据放 `src/core/sample.mjs`**：演示与测试共用同一份，避免两者漂移。
+- **示例数据放 `src/core/sample.js`**：演示与测试共用同一份，避免两者漂移。
 - **不用 `node --test`**：该环境会 EPERM，测试都是普通脚本 + 自建断言计数（用 exit code 判绿红）。
 
 ## 三条纪律（别丢）

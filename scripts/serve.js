@@ -1,6 +1,6 @@
 /**
  * 零依赖静态服务器 —— 只为本地预览 demo 用。
- * 用法：node scripts/serve.mjs   （或 npm start）
+ * 用法：node scripts/serve.js   （或 npm start）
  */
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
@@ -14,7 +14,7 @@ const MIME = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
-  ".mjs": "text/javascript; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8",
   ".webmanifest": "application/manifest+json; charset=utf-8",
   ".svg": "image/svg+xml",

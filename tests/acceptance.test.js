@@ -6,8 +6,8 @@
  * （那份已明确列为非目标，不做）。
  */
 import assert from "node:assert/strict";
-import { search } from "../src/core/index.mjs";
-import { SAMPLE_FILES } from "./fixtures.mjs";
+import { search } from "../src/core/index.js";
+import { SAMPLE_FILES } from "./fixtures.js";
 
 const YEAR = new Date().getFullYear();
 

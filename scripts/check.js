@@ -14,7 +14,7 @@ async function walk(dir) {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name);
     if (entry.isDirectory()) out.push(...(await walk(full)));
-    else if (/\.(mjs|js)$/.test(entry.name)) out.push(full);
+    else if (entry.name.endsWith(".js")) out.push(full);
   }
   return out;
 }
