@@ -1,0 +1,19 @@
+{
+  "name": "迹理 · 本地文件检索",
+  "short_name": "迹理",
+  "description": "可解释的本地文件隐私检索，不上传任何文件内容",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b0f16",
+  "theme_color": "#0b0f16",
+  "icons": [
+    {
+      "src": "./public/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

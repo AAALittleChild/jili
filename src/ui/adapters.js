@@ -12,6 +12,34 @@ export function supportsDirectoryPicker() {
   return typeof window !== "undefined" && typeof window.showDirectoryPicker === "function";
 }
 
+/**
+ * 兼容回退：把 <input type="file" webkitdirectory> 选出的 File 列表转成扁平清单。
+ * 这条路在 Android Chrome 上也能用（File System Access API 不支持，但目录选择支持），
+ * 所以它是「手机能跑」的现成方案，不需要 Android SDK。
+ *
+ * @param {Iterable<File>|FileList} input
+ * @returns {{files:object[], truncated:boolean}}
+ */
+export function filesFromInput(input) {
+  const list = Array.from(input ?? []);
+  const truncated = list.length > MAX_FILES;
+  const files = list.slice(0, MAX_FILES).map((file) => {
+    const relative = file.webkitRelativePath || file.name;
+    const parts = relative.split("/").filter(Boolean);
+    return {
+      id: relative,
+      name: file.name,
+      path: relative,
+      location: parts.length > 1 ? parts[0] : "根目录",
+      type: mapType(file.name),
+      mime: file.type || "",
+      sizeKB: Math.max(1, Math.round(file.size / 1024)),
+      modifiedAt: formatDate(file.lastModified),
+    };
+  });
+  return { files, truncated };
+}
+
 function formatDate(ms) {
   const d = new Date(ms);
   const pad = (n) => String(n).padStart(2, "0");

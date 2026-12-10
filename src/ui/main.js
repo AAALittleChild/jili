@@ -12,7 +12,7 @@ import {
   computeStats,
   renderReport,
 } from "./view.js";
-import { pickDirectory, supportsDirectoryPicker } from "./adapters.js";
+import { pickDirectory, supportsDirectoryPicker, filesFromInput } from "./adapters.js";
 
 const state = {
   files: SAMPLE_FILES,
@@ -109,8 +109,10 @@ function boot() {
   });
 
   $("btn-pick").addEventListener("click", async () => {
+    // 不支持 File System Access 时（比如 Android Chrome），退回 <input webkitdirectory>。
+    // 两条路的产出形状一致，所以内核与渲染都不用改。
     if (!supportsDirectoryPicker()) {
-      setNote("当前浏览器不支持选择本地目录，请用 Chrome 或 Edge。示例数据仍可正常演示。");
+      $("dir-input").click();
       return;
     }
     try {
@@ -129,6 +131,18 @@ function boot() {
           : `读取目录失败：${message}`,
       );
     }
+  });
+
+  $("dir-input").addEventListener("change", (event) => {
+    const picked = event.target.files;
+    if (!picked || picked.length === 0) return;
+    const { files, truncated } = filesFromInput(picked);
+    state.files = files;
+    state.source = "本地目录 · 浏览器目录选择";
+    state.result = null;
+    state.selected = null;
+    setNote(truncated ? "文件超过 5000 个，已截断，只扫描了前 5000 个。" : "");
+    render();
   });
 
   $("btn-export").addEventListener("click", () => {

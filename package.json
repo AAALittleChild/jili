@@ -6,7 +6,7 @@
   "description": "迹理 — 可解释的本地文件隐私检索（零依赖，无构建步骤）",
   "scripts": {
     "start": "node scripts/serve.mjs",
-    "test": "node tests/core.test.mjs && node tests/acceptance.test.mjs && node tests/view.test.mjs && node tests/ui.boot.test.mjs",
+    "test": "node tests/core.test.mjs && node tests/acceptance.test.mjs && node tests/view.test.mjs && node tests/ui.boot.test.mjs && node tests/adapter.test.mjs",
     "check": "node scripts/check.mjs"
   }
 }

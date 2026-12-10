@@ -3,6 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0b0f16" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="./public/icon.svg" />
     <title>迹理 · 可解释的本地文件检索</title>
     <link rel="stylesheet" href="./src/ui/styles.css" />
   </head>
@@ -21,6 +26,7 @@
       <button id="btn-sample">加载示例</button>
       <button id="btn-pick">选择本地目录…</button>
       <button id="btn-export">导出报告</button>
+      <input id="dir-input" type="file" webkitdirectory multiple hidden />
     </section>
 
     <p class="note" id="note" hidden></p>

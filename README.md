@@ -52,9 +52,19 @@ python -m http.server 4173
 跑测试：
 
 ```bash
-npm test                  # 内核 19 + 验收 14 + 视图 7 + 装配 5 = 45 条断言
+npm test                  # 内核 19 + 验收 14 + 视图 7 + 装配 5 + 适配器 7 = 52 条断言
 npm run check             # 9 个模块可加载性检查
 ```
+
+## 手机上用
+
+不需要 APK、不需要签名、不需要 Android SDK：页面带 `manifest.webmanifest`，在手机 Chrome 里打开后
+**「添加到主屏幕」**，就跟装了个 App 一样全屏运行。
+
+读手机上真实的文件也有路：不支持 File System Access API 的浏览器（含 Android Chrome）会自动退回
+`<input webkitdirectory>` 目录选择。两条适配器产出的清单形状一致，所以内核与界面一行都不改。
+
+APK 版本（Capacitor + SAF）仍在计划里，但它需要 Android SDK 与 JDK 17，是目前唯一没做的平台工作。
 
 ## 结构
 
@@ -69,9 +79,11 @@ src/core/               内核：不碰 DOM、不碰浏览器，Node 与浏览�
 src/ui/
   view.js               纯字符串渲染（可在 Node 里断言）
   main.js               事件装配
-  adapters.js           目录适配器（File System Access API）
+  adapters.js           两个目录适配器：File System Access / webkitdirectory 回退
+public/icon.svg         应用图标
+manifest.webmanifest    PWA 清单（可添加到主屏幕）
 scripts/serve.mjs       零依赖静态服务器
-tests/                  4 套测试
+tests/                  5 套测试
 ```
 
 关键设计：**内核与平台无关**。PC 端用 File System Access API 拿到文件清单，Android 端以后用 SAF 拿到同样形状的清单，内核一行都不用改。
@@ -86,9 +98,9 @@ tests/                  4 套测试
 
 ## 已知限制
 
-- **Android 端还没做**：适配器留好了，SAF 版本在计划里（M2）
+- **APK 还没打**：PWA 已可装在手机主屏使用；真正的 APK（Capacitor + SAF）需要 Android SDK 与 JDK 17
 - **OCR 只有接口，没有实现**：识别图片文字留给 v2
-- **选目录仅 Chrome / Edge**：Firefox / Safari 没有 File System Access API，会提示改用示例数据
+- **Firefox / Safari 走回退路径**：没有 File System Access API 时用 `<input webkitdirectory>`，体验略朴素但能用
 - **不做真实删除/加密**：见上面的取舍
 
 ## 非目标（明确的「不做」）
