@@ -10,6 +10,7 @@ import {
   renderEvidence,
   computeStats,
   renderReport,
+  renderReportHtml,
 } from "../src/ui/view.js";
 import { SAMPLE_FILES } from "./fixtures.js";
 import { search } from "../src/core/index.js";
@@ -79,6 +80,33 @@ test("renderReport: 纯文本报告包含标题、查询、明细与统计", () 
   assert.ok(text.includes("身份证_正面.jpg"), "应包含结果明细");
   assert.ok(text.includes("L4"), "应包含等级分布");
   assert.ok(!/<[a-z]/i.test(text), "报告是纯文本，不应含标签");
+});
+
+// ---------------------------------------------------------------- HTML 报告
+test("renderReportHtml: 独立文档、内联样式、无外链", () => {
+  const { results } = search(SAMPLE_FILES, "身份证");
+  const html = renderReportHtml({ files: SAMPLE_FILES, results, query: "身份证" });
+  assert.ok(html.startsWith("<!doctype html"), "必须是独立 HTML 文档");
+  assert.ok(html.includes("<style>"), "样式必须内联，断网也能看");
+  assert.ok(!/src="https?:|href="https?:/.test(html), "不得引用任何外部资源");
+  assert.ok(html.includes("身份证_正面.jpg"), "应包含结果明细");
+  assert.ok(html.includes("L4"), "应包含等级信息");
+});
+
+test("renderReportHtml: 恶意文件名被转义，不产生可执行标签", () => {
+  const evil = {
+    id: "/x",
+    name: '<img src=x onerror="alert(1)">.pdf',
+    path: "/x",
+    location: "Download",
+    type: "pdf",
+    mime: "application/pdf",
+    sizeKB: 10,
+    modifiedAt: "2026-01-01 00:00",
+  };
+  const html = renderReportHtml({ files: [evil], results: [], query: "<script>" });
+  assert.ok(!html.includes("<img src=x"), "文件名未转义");
+  assert.ok(!html.includes("<script>"), "查询未转义");
 });
 
 console.log(`\n${pass} passed, ${failures.length} failed`);

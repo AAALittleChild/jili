@@ -165,4 +165,95 @@ export function renderReport({ files = [], results = [], query = "", generatedAt
   return lines.join("\n");
 }
 
+/**
+ * 可独立打开的 HTML 报告：样式内联、无外部资源，断网也能看。
+ * @param {{files?:object[], results?:object[], query?:string, generatedAt?:Date}} input
+ * @returns {string}
+ */
+export function renderReportHtml({ files = [], results = [], query = "", generatedAt = new Date() }) {
+  const stats = computeStats(files);
+  const list = Array.isArray(results) ? results : [];
+
+  const rows =
+    list.length === 0
+      ? `<tr><td colspan="5" class="empty-row">（无结果）</td></tr>`
+      : list
+          .map((entry, index) => {
+            const meta = entry.meta ?? metaOf(entry.file);
+            return `<tr>
+  <td class="num">${index + 1}</td>
+  <td class="name">${escapeHtml(entry.file.name)}</td>
+  <td><span class="badge ${LEVEL_CLASS[meta.level] ?? "l1"}">${escapeHtml(meta.level)}</span></td>
+  <td class="num">${Number(entry.score ?? 0).toFixed(2)}</td>
+  <td class="reason">${escapeHtml(entry.reason ?? "")}</td>
+</tr>`;
+          })
+          .join("\n");
+
+  return `<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>迹理 · 检索报告</title>
+<style>
+  :root { --bg:#0b0f16; --panel:#141a24; --line:#253040; --text:#e6edf6; --muted:#8b9bb0; --accent:#4cc2ff;
+          --l4:#ff5d73; --l3:#ffb84d; --l2:#66d9ef; --l1:#6ee7a8; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:32px clamp(16px,4vw,56px) 48px; background:var(--bg); color:var(--text);
+         font:15px/1.6 "Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif; }
+  h1 { margin:0 0 4px; font-size:24px; letter-spacing:2px; }
+  .sub { margin:0; color:var(--muted); font-size:13px; }
+  .meta { margin:20px 0; padding:14px 16px; background:var(--panel); border:1px solid var(--line); border-radius:10px;
+          font-size:13px; color:var(--muted); }
+  .meta b { color:var(--text); }
+  .stats { display:flex; flex-wrap:wrap; gap:10px; margin:0 0 20px; }
+  .stat { padding:10px 16px; background:var(--panel); border:1px solid var(--line); border-radius:10px; font-size:12px; color:var(--muted); }
+  .stat b { display:block; font-size:20px; color:var(--text); }
+  .stat.l4 b { color:var(--l4); } .stat.l3 b { color:var(--l3); }
+  .stat.l2 b { color:var(--l2); } .stat.l1 b { color:var(--l1); }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); color:var(--muted); font-weight:600; }
+  td { padding:10px; border-bottom:1px solid #1a2331; vertical-align:top; }
+  td.num { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  td.name { font-weight:600; }
+  td.reason { color:var(--muted); }
+  .badge { display:inline-block; padding:1px 8px; border-radius:999px; font-size:11px; font-weight:700; }
+  .badge.l4 { background:#3a1520; color:var(--l4); } .badge.l3 { background:#33260f; color:var(--l3); }
+  .badge.l2 { background:#10303a; color:var(--l2); } .badge.l1 { background:#12301f; color:var(--l1); }
+  .empty-row { color:var(--muted); text-align:center; padding:24px; }
+  footer { margin-top:28px; color:var(--muted); font-size:12px; border-top:1px solid var(--line); padding-top:12px; }
+</style>
+</head>
+<body>
+<h1>迹理</h1>
+<p class="sub">可解释的本地文件检索 · 本报告在设备本地生成，未上传任何文件内容</p>
+
+<div class="meta">
+  查询：<b>${escapeHtml(query || "（未指定，仅统计）")}</b> ·
+  生成时间：<b>${escapeHtml(generatedAt.toLocaleString("zh-CN"))}</b> ·
+  扫描文件：<b>${stats.total}</b> 个 ·
+  命中：<b>${list.length}</b> 项
+</div>
+
+<div class="stats">
+  <div class="stat"><b>${stats.total}</b>扫描文件</div>
+  <div class="stat l4"><b>${stats.levels.L4}</b>L4 机密</div>
+  <div class="stat l3"><b>${stats.levels.L3}</b>L3 敏感</div>
+  <div class="stat l2"><b>${stats.levels.L2}</b>L2 一般</div>
+  <div class="stat l1"><b>${stats.levels.L1}</b>L1 安全</div>
+</div>
+
+<table>
+  <thead><tr><th>#</th><th>文件</th><th>等级</th><th>得分</th><th>判定理由</th></tr></thead>
+  <tbody>
+${rows}
+  </tbody>
+</table>
+
+<footer>内核：归一化 → 分词 → 同义扩展 → 规则召回 → BM25 → 属性过滤 → 融合排序。每一条结果都可追溯。</footer>
+</body>
+</html>`;
+}
+
 export { LEVEL_WEIGHT, TYPE_LABEL };

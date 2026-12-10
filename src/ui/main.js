@@ -10,9 +10,10 @@ import {
   renderResultCards,
   renderEvidence,
   computeStats,
-  renderReport,
+  renderReportHtml,
 } from "./view.js";
 import { pickDirectory, supportsDirectoryPicker, filesFromInput } from "./adapters.js";
+import { diffScans, toSnapshot, loadSnapshot, saveSnapshot } from "./persist.js";
 
 const state = {
   files: SAMPLE_FILES,
@@ -20,6 +21,8 @@ const state = {
   query: "",
   result: null,
   selected: null,
+  // 上一次「真正扫描出来」的清单，用来算增量（示例数据不算扫描基线）
+  scanBase: null,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -90,6 +93,48 @@ function runSearch(query) {
   render();
 }
 
+/**
+ * 应用一次真实扫描：算增量 → 更新状态 → 写入本地快照。
+ * @param {object[]} files
+ * @param {string} source
+ * @param {boolean} truncated
+ */
+async function applyScan(files, source, truncated) {
+  const diff = state.scanBase ? diffScans(state.scanBase, files) : null;
+
+  state.files = files;
+  state.source = source;
+  state.result = null;
+  state.selected = null;
+  state.scanBase = files;
+
+  const bits = [];
+  if (truncated) bits.push("文件超过 5000 个，已截断");
+  bits.push(
+    diff
+      ? `新增 ${diff.added} · 变更 ${diff.changed} · 移除 ${diff.removed}`
+      : `已索引 ${files.length} 个文件`,
+  );
+  setNote(bits.join("；"));
+  render();
+
+  const saved = await saveSnapshot(toSnapshot(files, { source, scannedAt: Date.now() }));
+  if (!saved) setNote(`${bits.join("；")}（本次结果未能写入本地缓存，下次仍需重扫）`);
+}
+
+/** 打开页面时先尝试恢复上次扫描，避免「每次都从零开始」 */
+async function restore() {
+  const snapshot = await loadSnapshot();
+  if (!snapshot || !Array.isArray(snapshot.files) || snapshot.files.length === 0) return;
+
+  state.files = snapshot.files;
+  state.source = snapshot.source || "上次扫描";
+  state.scanBase = snapshot.files;
+  const minutes = Math.max(0, Math.round((Date.now() - snapshot.scannedAt) / 60000));
+  setNote(`已恢复上次扫描：${snapshot.files.length} 个文件，${minutes} 分钟前`);
+  render();
+}
+
 function boot() {
   render();
 
@@ -117,12 +162,7 @@ function boot() {
     }
     try {
       const { files, truncated, source } = await pickDirectory();
-      state.files = files;
-      state.source = `本地目录 · ${source}`;
-      state.result = null;
-      state.selected = null;
-      setNote(truncated ? "文件超过 5000 个，已截断，只扫描了前 5000 个。" : "");
-      render();
+      await applyScan(files, `本地目录 · ${source}`, truncated);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       setNote(
@@ -133,33 +173,28 @@ function boot() {
     }
   });
 
-  $("dir-input").addEventListener("change", (event) => {
+  $("dir-input").addEventListener("change", async (event) => {
     const picked = event.target.files;
     if (!picked || picked.length === 0) return;
     const { files, truncated } = filesFromInput(picked);
-    state.files = files;
-    state.source = "本地目录 · 浏览器目录选择";
-    state.result = null;
-    state.selected = null;
-    setNote(truncated ? "文件超过 5000 个，已截断，只扫描了前 5000 个。" : "");
-    render();
+    await applyScan(files, "本地目录 · 浏览器目录选择", truncated);
   });
 
   $("btn-export").addEventListener("click", () => {
-    const text = renderReport({
+    const html = renderReportHtml({
       files: state.files,
       results: state.result?.results ?? [],
       query: state.query,
     });
-    const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
     link.href = url;
-    link.download = `迹理报告-${stamp}.txt`;
+    link.download = `迹理报告-${stamp}.html`;
     link.click();
     URL.revokeObjectURL(url);
-    setNote("报告已生成并下载（纯文本，未上传任何内容）。");
+    setNote("报告已生成（HTML，双击即可打开，未上传任何内容）。");
   });
 
   document.addEventListener("click", (event) => {
@@ -176,6 +211,9 @@ function boot() {
     }
     renderPanes();
   });
+
+  // 异步恢复上次扫描；失败时保持示例数据可用
+  restore();
 }
 
 if (typeof document !== "undefined") boot();

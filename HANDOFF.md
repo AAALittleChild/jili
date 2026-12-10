@@ -13,13 +13,15 @@
 | 模块 | 状态 | 证据 |
 |---|---|---|
 | 内核（分词/规则/BM25/检索/解释） | ✅ | `node tests/core.test.js` → 22 passed |
+| 索引持久化 + 增量更新 | ✅ | `persist.test.js` 7 + `persist.idb.test.js` 4（含假 IDB 读写回环） |
+| HTML 报告 | ✅ | `view.test.js` 9（含"无外链""恶意文件名转义"） |
 | 部署（GitHub Pages） | ✅ | 首页 200；模块 MIME `application/javascript`；Actions 两次 build 全绿 |
 | 精确性修复 | ✅ | 等级规则不再把全部语义标签塞给文件；`简历` 不再混入「去年的发票」 |
 | 验收查询（Top-3 命中） | ✅ | `node tests/acceptance.test.js` → 14/14 |
-| 视图渲染 | ✅ | `node tests/view.test.js` → 7 passed |
+| 视图渲染 | ✅ | `node tests/view.test.js` → 9 passed |
 | 界面装配（假 DOM） | ✅ | `node tests/ui.boot.test.js` → 5 passed |
 | 适配器（目录选择两种路径） | ✅ | `node tests/adapter.test.js` → 7 passed |
-| 模块可加载性 | ✅ | `node scripts/check.js` → 9/9 |
+| 模块可加载性 | ✅ | `node scripts/check.js` → 10/10 |
 | git 基线 | ✅ | 当前 HEAD `75e3ab4` |
 
 ## 踩过的坑
