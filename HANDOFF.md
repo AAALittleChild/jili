@@ -4,29 +4,36 @@
 
 ## 一句话进度
 
-**已上线。** https://aaalittlechild.github.io/jili/ 返回 200，全部模块以 `application/javascript` 提供，
-`manifest`、图标、样式均 200；52 条断言全绿。
+**已上线并经真机浏览器验证。** https://aaalittlechild.github.io/jili/ 返回 200，全部模块以
+`application/javascript` 提供；InPrivate 窗口实测「去年的发票」只返回发票一条（精确性 bug 已修）。
+55 条断言全绿（19 内核 + 3 精确性 + 14 验收 + 7 视图 + 5 装配 + 7 适配器）。
 
 ## 已完成
 
 | 模块 | 状态 | 证据 |
 |---|---|---|
-| 内核（分词/规则/BM25/检索/解释） | ✅ | `node tests/core.test.js` → 19 passed |
-| 部署（GitHub Pages） | ✅ | 首页 200；`/src/ui/main.js` MIME 为 `application/javascript`；对照探针 404 |
+| 内核（分词/规则/BM25/检索/解释） | ✅ | `node tests/core.test.js` → 22 passed |
+| 部署（GitHub Pages） | ✅ | 首页 200；模块 MIME `application/javascript`；Actions 两次 build 全绿 |
+| 精确性修复 | ✅ | 等级规则不再把全部语义标签塞给文件；`简历` 不再混入「去年的发票」 |
 | 验收查询（Top-3 命中） | ✅ | `node tests/acceptance.test.js` → 14/14 |
 | 视图渲染 | ✅ | `node tests/view.test.js` → 7 passed |
 | 界面装配（假 DOM） | ✅ | `node tests/ui.boot.test.js` → 5 passed |
+| 适配器（目录选择两种路径） | ✅ | `node tests/adapter.test.js` → 7 passed |
 | 模块可加载性 | ✅ | `node scripts/check.js` → 9/9 |
-| 静态服务器 | ✅ | `http://127.0.0.1:4173` 实测 200 |
-| git 基线 | ✅ | 首个提交「内核: 分词/规则/BM25/检索管线」 |
+| git 基线 | ✅ | 当前 HEAD `75e3ab4` |
+
+## 踩过的坑
+
+- **Pages 对 `.mjs` 返回 `application/octet-stream`** → 白屏。已全部改成 `.js`，别改回去。
+- **Pages 的 JS 缓存是 `max-age=600`** → 部署成功后普通刷新仍看到旧代码。验收要用
+  InPrivate 窗口或 DevTools 勾 Disable cache，否则会误判成"部署失败"。
 
 ## 下一步
 
-1. **真浏览器验收**（唯一没做的一步）：打开 `http://127.0.0.1:4173`，依次点
-   加载示例 → 检索「工资流水」→ 点结果看证据 → 导出报告 → 试「选择本地目录」
-2. 视觉打磨：窄屏表格、超长文件名省略、空状态文案
-3. Android：`src/ui/adapters.android.js` 用 SAF 返回同样形状的文件清单，内核一行不动
-4. 部署：GitHub Pages（纯静态，整目录推上去即可，无构建）
+1. 手机验证 PWA：同一地址「添加到主屏幕」，确认全屏与单列布局
+2. 视觉打磨：超长文件名省略、窄屏细节、空状态文案
+3. 版本号机制（可选）：给 import 加 `?v=`，彻底避免缓存导致的旧代码
+4. Android：`src/ui/adapters.android.js` 用 SAF 返回同样形状的清单，内核一行不动
 
 ## 环境事实
 
