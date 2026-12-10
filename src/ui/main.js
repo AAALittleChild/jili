@@ -19,6 +19,7 @@ import {
 } from "./view.js";
 import { pickDirectory, supportsDirectoryPicker, filesFromInput } from "./adapters.js";
 import { nextIndex, clampIndex } from "./keys.js";
+import { VERSION } from "../version.js";
 import { diffScans, toSnapshot, loadSnapshot, saveSnapshot } from "./persist.js";
 
 const state = {
@@ -86,6 +87,8 @@ function render() {
   renderPanes();  const timelineSlot = $("timeline");
   if (timelineSlot) timelineSlot.innerHTML = renderTimeline(buildTimeline(state.files));
   $("source-pill").textContent = state.source;
+  const versionSlot = $("version");
+  if (versionSlot) versionSlot.textContent = `v${VERSION}`;
   $("engine-state").textContent =
     state.files.length > 0 ? `本地索引已就绪 · ${state.files.length} 个文件` : "本地索引为空";
 }
@@ -397,6 +400,12 @@ function boot() {
       renderPanes();
     }
   });
+
+  // 注册 Service Worker：让每次打开都先向网络要最新版（离线时回落到缓存）。
+  // 只在支持且是安全上下文时尝试，失败不影响页面使用。
+  if (typeof navigator !== "undefined" && "serviceWorker" in navigator && typeof location !== "undefined" && location.protocol === "https:") {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  }
 
   // 异步恢复上次扫描；失败时保持示例数据可用
   restore();

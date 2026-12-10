@@ -284,11 +284,15 @@ code {
 .foot {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: 12px;
   margin-top: 20px;
   color: var(--muted);
   font-size: 12px;
+  flex-wrap: wrap;
 }
+
+.version { color: var(--line); font-variant-numeric: tabular-nums; }
 
 /* 时间分布：按年分组的月度柱状图 */
 .timeline-slot:empty { display: none; }

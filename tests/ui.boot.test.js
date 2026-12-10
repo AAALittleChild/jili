@@ -65,6 +65,11 @@ test("boot: 首屏渲染出统计与文件清单", () => {
   if (!list.includes("L4")) throw new Error("等级徽标没渲染");
 });
 
+test("boot: 页脚显示版本号，方便确认有没有拿到新版", () => {
+  const version = getById("version").textContent;
+  if (!/^v\d{4}\.\d{2}\.\d{2}-\d+$/.test(version)) throw new Error(`版本号异常：${version}`);
+});
+
 test("检索：点击检索按钮后，结果区换成命中卡片", () => {
   getById("q").value = "工资流水";
   const handler = getById("btn-search").handlers.click?.[0];
