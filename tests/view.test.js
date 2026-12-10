@@ -273,5 +273,46 @@ test("renderEvidence: 没有相似文件时不渲染空区块", () => {
   assert.ok(!renderEvidence(results[0], []).includes("相似文件"));
 });
 
+// ---------------------------------------------------------------- 大目录
+test("renderFileList: 文件太多时只渲染前 N 条，并提示还剩多少", () => {
+  const many = Array.from({ length: 500 }, (_, i) => ({
+    id: `/d/f${i}.pdf`,
+    name: `f${i}.pdf`,
+    path: `/d/f${i}.pdf`,
+    location: "Documents",
+    type: "pdf",
+    mime: "application/pdf",
+    sizeKB: 10,
+    modifiedAt: "2026-01-01 00:00",
+  }));
+
+  const html = renderFileList(many, -1, 200);
+  const rows = (html.match(/class="file-row/g) ?? []).length;
+  assert.equal(rows, 200, `只应渲染 200 行，实际 ${rows}`);
+  assert.ok(html.includes("还有 300"), "应说明还剩多少");
+  assert.ok(html.includes('data-more="200"'), "应提供「加载更多」入口");
+});
+
+test("renderFileList: 文件不多时不出现「加载更多」", () => {
+  const html = renderFileList(SAMPLE_FILES.slice(0, 3), -1, 200);
+  assert.ok(!html.includes("data-more"), "不该出现多余的加载入口");
+  assert.ok(!html.includes("还有"), "不该有不必要的提示");
+});
+
+test("renderFileList: 不传上限时也有默认保护", () => {
+  const many = Array.from({ length: 400 }, (_, i) => ({
+    id: `/d/g${i}.pdf`,
+    name: `g${i}.pdf`,
+    path: `/d/g${i}.pdf`,
+    location: "Documents",
+    type: "pdf",
+    mime: "",
+    sizeKB: 1,
+    modifiedAt: "2026-01-01 00:00",
+  }));
+  const html = renderFileList(many);
+  assert.ok((html.match(/class="file-row/g) ?? []).length <= 200, "默认应限制渲染行数");
+});
+
 console.log(`\n${pass} passed, ${failures.length} failed`);
 if (failures.length > 0) process.exit(1);

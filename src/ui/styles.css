@@ -143,6 +143,22 @@ button.primary {
   min-height: 240px;
 }
 
+/* 大目录：清单自己滚动，页面不再被几千行撑长；证据面板吸附在视口里 */
+@media (min-width: 861px) {
+  #list { max-height: 70vh; overflow-y: auto; }
+  #evidence { position: sticky; top: 16px; }
+}
+
+.more-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: center;
+  margin: 12px 0 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .pane h2 {
   margin: 0 0 12px;
   font-size: 15px;

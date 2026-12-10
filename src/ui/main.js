@@ -33,6 +33,8 @@ const state = {
   blobs: new Map(),
   // 键盘选中的行/卡片下标，-1 表示没有
   activeIndex: -1,
+  // 文件列表一次渲染多少行（大目录分页，避免一次塞几千个 DOM 节点）
+  listLimit: 200,
   // 上一次「真正扫描出来」的清单，用来算增量（示例数据不算扫描基线）
   scanBase: null,
 };
@@ -68,7 +70,7 @@ function renderPanes() {
       $("list").insertAdjacentHTML("beforeend", `<p class="note inline">${note}</p>`);
     }
   } else {
-    $("list").innerHTML = `<h2>文件清单 <small>${state.files.length} 个</small></h2>${renderFileList(state.files, state.activeIndex)}`;
+    $("list").innerHTML = `<h2>文件清单 <small>${state.files.length} 个</small></h2>${renderFileList(state.files, state.activeIndex, state.listLimit)}`;
   }
 
   if (state.selected) {
@@ -109,6 +111,7 @@ function runSearch(query, options = {}) {
   state.query = query;
   state.selected = null;
   state.activeIndex = -1;
+  state.listLimit = 200;
   state.suggestion = suggestCorrection(query);
   if (!query.trim()) {
     state.result = null;
@@ -187,6 +190,7 @@ async function applyScan(files, source, truncated, blobs) {
   state.blobs = blobs instanceof Map ? blobs : new Map();
   state.selected = null;
   state.activeIndex = -1;
+  state.listLimit = 200;
   state.scanBase = files;
 
   const bits = [];
@@ -250,6 +254,7 @@ function boot() {
     state.suggestion = null;
     state.blobs = new Map();
     state.activeIndex = -1;
+    state.listLimit = 200;
     $("q").value = "";
     setNote("");
     renderAssist();
@@ -335,6 +340,14 @@ function boot() {
       const query = `${yearBtn.getAttribute("data-year")}年`;
       $("q").value = query;
       runSearch(query);
+      return;
+    }
+
+    // 大目录分页：一次只渲染 200 行，点一下再多显示 200
+    const more = event.target.closest("[data-more]");
+    if (more) {
+      state.listLimit += 200;
+      renderPanes();
       return;
     }
 

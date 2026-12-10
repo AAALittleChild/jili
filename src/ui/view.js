@@ -33,14 +33,19 @@ function sizeText(sizeKB) {
  * 文件列表（扫描结果视图）
  * @param {object[]} files
  * @param {number} [activeIndex] 键盘选中的行，-1 表示没有
+ * @param {number} [limit] 最多渲染多少行（大目录一次性渲染会卡）
  * @returns {string}
  */
-export function renderFileList(files, activeIndex = -1) {
+export function renderFileList(files, activeIndex = -1, limit = 200) {
   const list = Array.isArray(files) ? files : [];
   if (list.length === 0) {
     return `<p class="empty">还没有文件。加载示例数据，或选择一个本地目录。</p>`;
   }
-  const rows = list
+
+  const shown = list.slice(0, Math.max(1, limit));
+  const rest = list.length - shown.length;
+
+  const rows = shown
     .map((file, index) => {
       const meta = metaOf(file);
       const active = index === activeIndex ? " is-active" : "";
@@ -51,7 +56,13 @@ export function renderFileList(files, activeIndex = -1) {
 </li>`;
     })
     .join("\n");
-  return `<ul class="file-list">\n${rows}\n</ul>`;
+
+  const more =
+    rest > 0
+      ? `<p class="more-row">还有 ${rest} 个未显示<button class="chip" data-more="${shown.length}">再显示 200 个</button></p>`
+      : "";
+
+  return `<ul class="file-list">\n${rows}\n</ul>\n${more}`;
 }
 
 /**

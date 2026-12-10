@@ -19,6 +19,7 @@
 | 重复文件检测（大小分组 + SHA-256） | ✅ | `duplicates.test.js` 7 + `ui.duplicates.test.js` 3 + `view.test.js` 3（含变异验证：误合并会失败） |
 | 键盘操作（/ ↑↓ Enter Esc） | ✅ | `keys.test.js` 5 + `ui.keys.test.js` 6（含变异验证：改坏按键分支会失败 4 条） |
 | 相似文件（余弦相似度 + 共同词） | ✅ | `similar.test.js` 6 + `view.test.js` 2 + `ui.similar.test.js` 3 |
+| 大目录分页（200 行 / 加载更多） | ✅ | `ui.list.test.js` 4（450 个文件：200 → 400 → 450） |
 | 「查重复」提示分场景 | ✅ | `view.test.js` 3 条 `duplicateHint`（示例数据 / 恢复的扫描 / 有内容） |
 | HTML 报告 | ✅ | `view.test.js` 9（含"无外链""恶意文件名转义"） |
 | 部署（GitHub Pages） | ✅ | 首页 200；模块 MIME `application/javascript`；Actions 两次 build 全绿 |

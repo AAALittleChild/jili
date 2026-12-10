@@ -7,15 +7,26 @@
 import { tokenize } from "./text.js";
 import { classify, TYPE_LABEL } from "./rules.js";
 
+/** 分词结果按文件对象缓存：大目录下键盘上下移动时不必每次重算 */
+const tokenCache = new WeakMap();
+
 /** 把文件展开成词频向量：文件名、位置、类型、语义标签都算 */
 function tokensOf(file) {
+  if (file && typeof file === "object") {
+    const cached = tokenCache.get(file);
+    if (cached) return cached;
+  }
+
   const meta = classify(file?.name ?? "", file?.path ?? "");
-  return [
+  const tokens = [
     ...tokenize(file?.name ?? ""),
     ...tokenize(file?.location ?? ""),
     ...tokenize(TYPE_LABEL[file?.type] ?? ""),
     ...meta.tags.flatMap((tag) => tokenize(tag)),
   ];
+
+  if (file && typeof file === "object") tokenCache.set(file, tokens);
+  return tokens;
 }
 
 function toVector(tokens) {
