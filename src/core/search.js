@@ -50,11 +50,14 @@ function attrScore(file, parsed) {
 /** 生成一句人话理由，界面直接展示 */
 function buildReason(entry, note) {
   const bits = [];
-  bits.push(
-    entry.matchedTokens.length > 0
-      ? `命中「${entry.matchedTokens.join("」「")}」`
-      : "没有直接命中关键词，由属性或规则带入",
-  );
+  if (entry.matchedTokens.length > 0) {
+    bits.push(`命中「${entry.matchedTokens.join("」「")}」`);
+  } else if (entry.meta.tags.length > 0) {
+    // 说清是哪一类标签把它带进来的，而不是一句含糊的「由规则带入」
+    bits.push(`没有直接命中关键词，由语义标签「${entry.meta.tags.join("」「")}」带入`);
+  } else {
+    bits.push("没有直接命中关键词，由属性条件带入");
+  }
   bits.push(
     entry.meta.rule
       ? `规则判定 ${entry.meta.level}（${entry.meta.rule}）`

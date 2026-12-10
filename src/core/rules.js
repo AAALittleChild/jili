@@ -10,19 +10,16 @@ const LEVEL_RULES = [
     level: "L4",
     label: "身份/生物识别凭证",
     re: /身份证|身份証|idcard|id_card|护照|passport|签证|visa|指纹|fingerprint|人脸|虹膜|声纹|私钥|private.?key|keystore|密码本|银行卡|bankcard|信用卡|社保|病历|体检/,
-    tags: ["身份", "生物识别"],
   },
   {
     level: "L3",
     label: "合同/财务/备份",
     re: /合同|协议|保密|流水|statement|工资|salary|账单|bill|发票|invoice|营业执照|证书|certificate|通讯录|contact|备份|backup|dump|导出|聊天记录|简历/,
-    tags: ["法律", "财务", "备份"],
   },
   {
     level: "L2",
     label: "工作与日常记录",
     re: /截图|screenshot|周报|report|录音|会议|纪要|验证码|密码/,
-    tags: ["备份"],
   },
 ];
 
@@ -61,7 +58,9 @@ export function classify(name, path = "") {
       return {
         level: rule.level,
         rule: rule.label,
-        tags: tags.length > 0 ? tags : rule.tags.filter((t) => rule.tags.includes(t)),
+        // 标签只来自 TAG_RULES：等级高≠内容属于该类别。
+        // 曾经的兜底（tags 为空就套用等级规则的全部标签）会让「简历」被当成财务文件。
+        tags,
       };
     }
   }

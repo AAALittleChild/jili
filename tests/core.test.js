@@ -163,6 +163,27 @@ test("search: 硬约束无命中时放宽并在解释中注明", () => {
   assert.ok(results.length > 0, "放宽后应仍有结果");
 });
 
+// ---------------------------------------------------------------- 精确性回归
+// 线上截图里发现：搜「去年的发票」时，「简历」凭 L3 等级混进结果。
+// 根因是 classify 的兜底逻辑把等级规则的全部标签塞给了文件。
+test("classify: 仅命中等级规则的文件不应凭空获得语义标签", () => {
+  const r = classify("简历_2025版.docx", "/Download/简历_2025版.docx");
+  assert.equal(r.level, "L3");
+  assert.deepEqual(r.tags, [], `不应凭空获得标签，实际 ${JSON.stringify(r.tags)}`);
+});
+
+test("search: 无关文件不应仅凭敏感等级混进结果", () => {
+  const names = search(SAMPLE_FILES, "去年的发票").results.map((r) => r.file.name);
+  assert.ok(!names.includes("简历_2025版.docx"), `实际 ${JSON.stringify(names)}`);
+});
+
+test("search: 由语义标签带入的结果，理由必须点明标签", () => {
+  const { results } = search(SAMPLE_FILES, "护照");
+  const byTag = results.find((r) => r.file.name === "身份证_正面.jpg");
+  assert.ok(byTag, "身份证应因「身份」标签被召回");
+  assert.ok(byTag.reason.includes("标签"), `理由要点明标签，实际 ${byTag.reason}`);
+});
+
 // ---------------------------------------------------------------- 汇总
 console.log(`\n${pass} passed, ${failures.length} failed`);
 if (failures.length > 0) {
