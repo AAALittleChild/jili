@@ -4,14 +4,15 @@
 
 ## 一句话进度
 
-**PC 版跑通了。** 内核 19 条单测、验收 14 条查询、视图 7 条断言、界面装配 5 条断言全绿；
-`npm start` 起服务后页面可加载（实测 4 个资源 HTTP 200、MIME 正确）。
+**已上线。** https://aaalittlechild.github.io/jili/ 返回 200，全部模块以 `application/javascript` 提供，
+`manifest`、图标、样式均 200；52 条断言全绿。
 
 ## 已完成
 
 | 模块 | 状态 | 证据 |
 |---|---|---|
 | 内核（分词/规则/BM25/检索/解释） | ✅ | `node tests/core.test.js` → 19 passed |
+| 部署（GitHub Pages） | ✅ | 首页 200；`/src/ui/main.js` MIME 为 `application/javascript`；对照探针 404 |
 | 验收查询（Top-3 命中） | ✅ | `node tests/acceptance.test.js` → 14/14 |
 | 视图渲染 | ✅ | `node tests/view.test.js` → 7 passed |
 | 界面装配（假 DOM） | ✅ | `node tests/ui.boot.test.js` → 5 passed |
