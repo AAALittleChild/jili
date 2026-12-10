@@ -2,4 +2,4 @@
  * 版本号：每次发布改这里 + 跑 npm run stamp 之外唯一要手改的地方。
  * 显示在页脚，方便确认「我现在看的是不是最新版」。
  */
-export const VERSION = "2026.12.10-1";
+export const VERSION = "2026.12.10-2";
