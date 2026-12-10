@@ -13,9 +13,10 @@ import {
   renderReportHtml,
   renderAlternatives,
   renderCorrection,
+  renderTimeline,
 } from "../src/ui/view.js";
 import { SAMPLE_FILES } from "./fixtures.js";
-import { search } from "../src/core/index.js";
+import { search, buildTimeline } from "../src/core/index.js";
 
 let pass = 0;
 const failures = [];
@@ -134,6 +135,29 @@ test("renderCorrection: 渲染成可点的纠错建议", () => {
 test("renderCorrection: 没有建议时不占位", () => {
   assert.equal(renderCorrection(null), "");
   assert.equal(renderCorrection(""), "");
+});
+
+// ---------------------------------------------------------------- 时间轴
+test("renderTimeline: 每个有数据的月份都渲染成可点的柱子", () => {
+  const timeline = buildTimeline(SAMPLE_FILES);
+  const html = renderTimeline(timeline);
+
+  const monthCount = timeline.years.reduce((sum, year) => sum + year.months.length, 0);
+  const rendered = (html.match(/data-month="/g) ?? []).length;
+  assert.equal(rendered, monthCount, "柱子数量应等于有数据的月份数");
+  assert.ok(html.includes("时间分布"), "应有标题");
+  assert.ok(html.includes("data-year="), "年份也应可点");
+});
+
+test("renderTimeline: 柱高按当月文件数相对最高值缩放", () => {
+  const timeline = buildTimeline(SAMPLE_FILES);
+  const html = renderTimeline(timeline);
+  assert.ok(/height:\s*100%/.test(html), "最高的一根应占满高度");
+});
+
+test("renderTimeline: 空数据时不渲染空壳", () => {
+  assert.equal(renderTimeline({ years: [], max: 0, total: 0 }), "");
+  assert.equal(renderTimeline(null), "");
 });
 
 console.log(`\n${pass} passed, ${failures.length} failed`);

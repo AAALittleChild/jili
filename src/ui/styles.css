@@ -239,3 +239,75 @@ code {
   color: var(--muted);
   font-size: 12px;
 }
+
+/* 时间分布：按年分组的月度柱状图 */
+.timeline-slot:empty { display: none; }
+
+.timeline {
+  margin-top: 16px;
+  padding: 16px 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+.timeline h2 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.timeline h2 small { color: var(--line); font-weight: 400; margin-left: 4px; }
+
+.tl-year { margin-top: 14px; }
+
+.tl-year-head { display: flex; align-items: center; gap: 10px; }
+
+.tl-year-btn {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid #2a3a4d;
+  background: #121b26;
+  color: var(--accent);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.tl-year-btn:hover { border-color: var(--accent); }
+
+.tl-count { color: var(--muted); font-size: 12px; }
+
+.tl-months {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 130px;
+  margin-top: 8px;
+}
+
+.tl-month {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  width: 34px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.tl-bar {
+  width: 18px;
+  background: #3c6080;
+  border-radius: 3px 3px 0 0;
+  transition: background .15s;
+}
+
+.tl-month:hover .tl-bar,
+.tl-month.is-peak .tl-bar { background: var(--accent); }
+
+.tl-label { margin-top: 4px; font-size: 10px; color: var(--muted); }
+

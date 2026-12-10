@@ -40,6 +40,7 @@ function ruleScore(meta, parsed) {
 function attrScore(file, parsed) {
   const checks = [];
   if (parsed.year) checks.push(Number(String(file.modifiedAt).slice(0, 4)) === parsed.year);
+  if (parsed.month) checks.push(Number(String(file.modifiedAt).slice(5, 7)) === parsed.month);
   if (parsed.type) checks.push(file.type === parsed.type);
   if (parsed.minSizeKB) checks.push(file.sizeKB >= parsed.minSizeKB);
   if (parsed.maxSizeKB) checks.push(file.sizeKB <= parsed.maxSizeKB);
@@ -71,6 +72,7 @@ function buildReason(entry, note) {
 /** 约束的可读标签，用于「放宽 X 会多出 N 条」 */
 const CONSTRAINT_LABELS = {
   year: (value) => `年份 ${value}`,
+  month: (value) => `${value} 月`,
   type: (value) => `类型 ${TYPE_LABEL[value] ?? value}`,
   minSizeKB: (value) => `大于 ${value} KB`,
   maxSizeKB: (value) => `小于 ${value} KB`,
@@ -85,13 +87,16 @@ function execute(list, parsed, terms, limit) {
 
   const hardMatch = (file) => {
     if (parsed.year && Number(String(file.modifiedAt).slice(0, 4)) !== parsed.year) return false;
+    if (parsed.month && Number(String(file.modifiedAt).slice(5, 7)) !== parsed.month) return false;
     if (parsed.type && file.type !== parsed.type) return false;
     if (parsed.minSizeKB && file.sizeKB < parsed.minSizeKB) return false;
     if (parsed.maxSizeKB && file.sizeKB > parsed.maxSizeKB) return false;
     return true;
   };
 
-  const hasConstraint = Boolean(parsed.year || parsed.type || parsed.minSizeKB || parsed.maxSizeKB);
+  const hasConstraint = Boolean(
+    parsed.year || parsed.month || parsed.type || parsed.minSizeKB || parsed.maxSizeKB,
+  );
   let pool = list.filter(hardMatch);
   let note = null;
 
@@ -103,6 +108,11 @@ function execute(list, parsed, terms, limit) {
 
   const tokenArr = new Map(pool.map((file) => [file.id, docTokens(file, metaOf.get(file.id))]));
   const tokenSet = new Map(pool.map((file) => [file.id, new Set(tokenArr.get(file.id))]));
+
+  // 「2026年」「2026年6月」这类只含数字的日期查询：不要求命中关键词
+  const keywords = Array.isArray(parsed.keywords) ? parsed.keywords : [];
+  const numericOnly = keywords.length > 0 && keywords.every((word) => /^\d+$/.test(word));
+  const onlyDate = numericOnly && Boolean(parsed.year || parsed.month);
   const index = buildIndex(pool.map((file) => ({ id: file.id, tokens: tokenArr.get(file.id) })));
   const lex = bm25Score(index, terms);
   const maxLex = Math.max(0, ...lex.values());
@@ -124,8 +134,11 @@ function execute(list, parsed, terms, limit) {
     })
     // 只保留「真的相关」的结果：命中关键词，或命中查询指向的语义类别。
     // 仅靠敏感等级高不算相关——否则任何查询都会把所有 L4 文件倒出来。
+    // 例外：纯日期查询（如「2026年」「2026年6月」）本来就以时间作为唯一条件，
+    // 此时约束本身就是选择依据，不该再要求命中关键词。
     .filter(
       (entry) =>
+        onlyDate ||
         entry.parts.lexical > 0 ||
         Boolean(parsed.category && entry.meta.tags.includes(parsed.category)),
     )
@@ -149,7 +162,7 @@ function execute(list, parsed, terms, limit) {
  */
 function buildAlternatives(list, parsed, terms, limit, baseCount) {
   const out = [];
-  for (const key of ["year", "type", "minSizeKB", "maxSizeKB"]) {
+  for (const key of ["year", "month", "type", "minSizeKB", "maxSizeKB"]) {
     if (!parsed[key]) continue;
     const relaxed = { ...parsed, [key]: null };
     const extra = execute(list, relaxed, terms, limit).results.length - baseCount;

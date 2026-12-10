@@ -181,6 +181,11 @@ export function parseQuery(query) {
   const type = TYPE_WORDS.find((t) => t.re.test(text))?.type ?? null;
   const category = CATEGORY_WORDS.find((c) => c.re.test(text))?.category ?? null;
 
+  // 「2025年11月」「去年11月」里的月份；单独一个数字月份不算，避免误伤
+  const monthMatch = text.match(/(\d{1,2})\s*月/);
+  let month = monthMatch ? Number(monthMatch[1]) : null;
+  if (month !== null && (month < 1 || month > 12)) month = null;
+
   let minSizeKB = null;
   let maxSizeKB = null;
   const size = text.match(SIZE_RE);
@@ -190,7 +195,7 @@ export function parseQuery(query) {
     else maxSizeKB = Math.round(value);
   }
 
-  return { keywords: tokenize(query), year, type, category, minSizeKB, maxSizeKB };
+  return { keywords: tokenize(query), year, month, type, category, minSizeKB, maxSizeKB };
 }
 
 /** Levenshtein 距离（用于错字纠正） */

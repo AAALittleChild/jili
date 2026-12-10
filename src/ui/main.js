@@ -2,7 +2,7 @@
  * 界面装配：只负责「读事件 → 调内核 → 用 view 渲染」。
  * 没有框架，没有构建步骤，浏览器直接跑 ES 模块。
  */
-import { search, suggestCorrection } from "../core/index.js";
+import { search, suggestCorrection, buildTimeline } from "../core/index.js";
 import { SAMPLE_FILES } from "../core/sample.js";
 import { classify } from "../core/rules.js";
 import {
@@ -13,6 +13,7 @@ import {
   renderReportHtml,
   renderAlternatives,
   renderCorrection,
+  renderTimeline,
 } from "./view.js";
 import { pickDirectory, supportsDirectoryPicker, filesFromInput } from "./adapters.js";
 import { diffScans, toSnapshot, loadSnapshot, saveSnapshot } from "./persist.js";
@@ -73,6 +74,8 @@ function renderPanes() {
 function render() {
   renderStats();
   renderPanes();
+  const timelineSlot = $("timeline");
+  if (timelineSlot) timelineSlot.innerHTML = renderTimeline(buildTimeline(state.files));
   $("source-pill").textContent = state.source;
   $("engine-state").textContent =
     state.files.length > 0 ? `本地索引已就绪 · ${state.files.length} 个文件` : "本地索引为空";
@@ -233,6 +236,24 @@ function boot() {
       const word = correct.getAttribute("data-correct");
       $("q").value = word;
       runSearch(word);
+      return;
+    }
+
+    // 时间轴：点月份 → 填一条可读查询再搜（与「放宽」同样的原则：不改写用户的输入）
+    const monthBtn = event.target.closest("[data-month]");
+    if (monthBtn) {
+      const [year, month] = String(monthBtn.getAttribute("data-month")).split("-");
+      const query = `${Number(year)}年${Number(month)}月`;
+      $("q").value = query;
+      runSearch(query);
+      return;
+    }
+
+    const yearBtn = event.target.closest("[data-year]");
+    if (yearBtn) {
+      const query = `${yearBtn.getAttribute("data-year")}年`;
+      $("q").value = query;
+      runSearch(query);
       return;
     }
 

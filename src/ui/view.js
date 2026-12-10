@@ -283,4 +283,47 @@ export function renderCorrection(suggestion) {
   return `<div class="assist"><span class="assist-hint">你是不是想搜：</span><button class="chip" data-correct="${escapeHtml(suggestion)}">${escapeHtml(suggestion)}</button></div>`;
 }
 
+/**
+ * 时间轴：按年分组，每月一根可点的柱子。
+ * 点年份 → 搜「2025年」；点月份 → 搜「2025年11月」。
+ * @param {{years:object[], max:number, total:number}|null} timeline
+ * @returns {string}
+ */
+export function renderTimeline(timeline) {
+  const years = Array.isArray(timeline?.years) ? timeline.years : [];
+  if (years.length === 0) return "";
+
+  const max = Math.max(1, Number(timeline.max) || 1);
+
+  const blocks = years
+    .map((year) => {
+      const bars = year.months
+        .map((month) => {
+          const height = Math.max(6, Math.round((month.count / max) * 100));
+          const active = month.count === max ? " is-peak" : "";
+          return `<button class="tl-month${active}" data-month="${year.year}-${String(month.month).padStart(2, "0")}" title="${year.year} 年 ${month.month} 月 · ${month.count} 个文件">
+  <span class="tl-bar" style="height:${height}%"></span>
+  <span class="tl-label">${month.month}</span>
+</button>`;
+        })
+        .join("\n");
+
+      return `<div class="tl-year">
+  <div class="tl-year-head">
+    <button class="tl-year-btn" data-year="${year.year}">${year.year} 年</button>
+    <span class="tl-count">${year.count} 个</span>
+  </div>
+  <div class="tl-months">
+${bars}
+  </div>
+</div>`;
+    })
+    .join("\n");
+
+  return `<section class="timeline">
+  <h2>时间分布 <small>共 ${Number(timeline.total) || 0} 个文件 · 点柱子按月份筛选</small></h2>
+${blocks}
+</section>`;
+}
+
 export { LEVEL_WEIGHT, TYPE_LABEL };

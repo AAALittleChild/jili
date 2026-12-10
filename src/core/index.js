@@ -6,3 +6,4 @@ export { normalize, tokenize, expand, parseQuery, suggestCorrection } from "./te
 export { classify, mapType, TYPE_LABEL, LEVEL_WEIGHT } from "./rules.js";
 export { buildIndex, bm25Score } from "./bm25.js";
 export { search, WEIGHTS } from "./search.js";
+export { buildTimeline } from "./timeline.js";
