@@ -14,6 +14,7 @@ import {
   renderAlternatives,
   renderCorrection,
   renderTimeline,
+  renderDuplicates,
 } from "../src/ui/view.js";
 import { SAMPLE_FILES } from "./fixtures.js";
 import { search, buildTimeline } from "../src/core/index.js";
@@ -172,6 +173,41 @@ test("renderTimeline: 年份并排放在同一个横向容器里（而不是竖�
   const firstYear = html.indexOf('class="tl-year"');
   const lastYear = html.lastIndexOf('class="tl-year"');
   assert.ok(wrapperStart < firstYear && lastYear > firstYear, "年份块应包在容器内");
+});
+
+// ---------------------------------------------------------------- 重复文件
+test("renderDuplicates: 列出重复组、文件名与可回收空间", () => {
+  const html = renderDuplicates({
+    groups: [
+      {
+        hash: "abc",
+        sizeKB: 2048,
+        wastedKB: 2048,
+        files: [
+          { id: "/a/身份证.jpg", name: "身份证.jpg", location: "DCIM", sizeKB: 2048 },
+          { id: "/b/身份证.jpg", name: "身份证.jpg", location: "Download", sizeKB: 2048 },
+        ],
+      },
+    ],
+    totalWastedKB: 2048,
+    checkedFiles: 2,
+    skippedFiles: 0,
+  });
+
+  assert.ok(html.includes("重复"), "应有标题");
+  assert.ok(html.includes("身份证.jpg"), "应列出文件名");
+  assert.ok(html.includes("2.0 MB") || html.includes("2048"), "应显示可回收空间");
+  assert.ok(html.includes("DCIM") && html.includes("Download"), "应显示来源，便于区分同名文件");
+});
+
+test("renderDuplicates: 没有重复时给明确结论，而不是空白", () => {
+  const html = renderDuplicates({ groups: [], totalWastedKB: 0, checkedFiles: 5, skippedFiles: 0 });
+  assert.ok(html.includes("没有发现重复"), `实际 ${html}`);
+});
+
+test("renderDuplicates: 有文件被跳过时如实说明", () => {
+  const html = renderDuplicates({ groups: [], totalWastedKB: 0, checkedFiles: 3, skippedFiles: 2 });
+  assert.ok(html.includes("跳过") || html.includes("无法读取"), "应说明有文件没读成");
 });
 
 console.log(`\n${pass} passed, ${failures.length} failed`);

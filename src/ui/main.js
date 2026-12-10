@@ -2,7 +2,7 @@
  * 界面装配：只负责「读事件 → 调内核 → 用 view 渲染」。
  * 没有框架，没有构建步骤，浏览器直接跑 ES 模块。
  */
-import { search, suggestCorrection, buildTimeline } from "../core/index.js";
+import { search, suggestCorrection, buildTimeline, findDuplicates } from "../core/index.js";
 import { SAMPLE_FILES } from "../core/sample.js";
 import { classify } from "../core/rules.js";
 import {
@@ -14,6 +14,7 @@ import {
   renderAlternatives,
   renderCorrection,
   renderTimeline,
+  renderDuplicates,
 } from "./view.js";
 import { pickDirectory, supportsDirectoryPicker, filesFromInput } from "./adapters.js";
 import { diffScans, toSnapshot, loadSnapshot, saveSnapshot } from "./persist.js";
@@ -26,6 +27,8 @@ const state = {
   selected: null,
   // 错字纠正建议（点了才生效）
   suggestion: null,
+  // 扫描时保留下来的 File 句柄，只在内存里，用于内容哈希；不落盘、不上传
+  blobs: new Map(),
   // 上一次「真正扫描出来」的清单，用来算增量（示例数据不算扫描基线）
   scanBase: null,
 };
@@ -116,18 +119,61 @@ function runSearch(query, options = {}) {
   render();
 }
 
+const MAX_HASH_BYTES = 64 * 1024 * 1024;
+
+/**
+ * 内容哈希：SHA-256。读不到内容就抛错，让 findDuplicates 如实跳过并计数，
+ * 而不是把「读不到」当成「不重复」。
+ */
+async function contentHash(file) {
+  const blob = state.blobs.get(file.id);
+  if (!blob) throw new Error("缺少文件内容");
+  if (typeof blob.arrayBuffer !== "function") throw new Error("无法读取内容");
+  if (blob.size > MAX_HASH_BYTES) throw new Error("文件过大，已跳过");
+  const buffer = await blob.arrayBuffer();
+  const digest = await crypto.subtle.digest("SHA-256", buffer);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** 查重复：只在有真实文件内容时可用 */
+async function runDuplicateCheck() {
+  const slot = $("duplicates");
+  if (!slot) return;
+
+  if (!state.blobs || state.blobs.size === 0) {
+    slot.innerHTML = "";
+    setNote("重复检测需要文件内容：示例数据不含真实文件，请先「选择本地目录」。");
+    return;
+  }
+
+  setNote("正在比对文件内容…");
+  try {
+    const result = await findDuplicates(state.files, contentHash, { minSizeKB: 64 });
+    slot.innerHTML = renderDuplicates(result);
+    const wasted =
+      result.totalWastedKB >= 1024
+        ? `${(result.totalWastedKB / 1024).toFixed(1)} MB`
+        : `${result.totalWastedKB} KB`;
+    setNote(`已比对 ${result.checkedFiles} 个同尺寸文件，发现 ${result.groups.length} 组重复，可回收 ${wasted}。`);
+  } catch (error) {
+    setNote(`重复检测失败：${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
 /**
  * 应用一次真实扫描：算增量 → 更新状态 → 写入本地快照。
  * @param {object[]} files
  * @param {string} source
  * @param {boolean} truncated
+ * @param {Map<string,File>} [blobs] 本次扫描拿到的 File 句柄（仅内存，用于内容哈希）
  */
-async function applyScan(files, source, truncated) {
+async function applyScan(files, source, truncated, blobs) {
   const diff = state.scanBase ? diffScans(state.scanBase, files) : null;
 
   state.files = files;
   state.source = source;
   state.result = null;
+  state.blobs = blobs instanceof Map ? blobs : new Map();
   state.selected = null;
   state.scanBase = files;
 
@@ -172,9 +218,11 @@ function boot() {
     state.result = null;
     state.selected = null;
     state.suggestion = null;
+    state.blobs = new Map();
     $("q").value = "";
     setNote("");
     renderAssist();
+    $("duplicates").innerHTML = "";
     render();
   });
 
@@ -186,8 +234,8 @@ function boot() {
       return;
     }
     try {
-      const { files, truncated, source } = await pickDirectory();
-      await applyScan(files, `本地目录 · ${source}`, truncated);
+      const { files, truncated, source, blobs } = await pickDirectory();
+      await applyScan(files, `本地目录 · ${source}`, truncated, blobs);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       setNote(
@@ -201,9 +249,11 @@ function boot() {
   $("dir-input").addEventListener("change", async (event) => {
     const picked = event.target.files;
     if (!picked || picked.length === 0) return;
-    const { files, truncated } = filesFromInput(picked);
-    await applyScan(files, "本地目录 · 浏览器目录选择", truncated);
+    const { files, truncated, blobs } = filesFromInput(picked);
+    await applyScan(files, "本地目录 · 浏览器目录选择", truncated, blobs);
   });
+
+  $("btn-dup").addEventListener("click", runDuplicateCheck);
 
   $("btn-export").addEventListener("click", () => {
     const html = renderReportHtml({

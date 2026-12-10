@@ -18,14 +18,16 @@ export function supportsDirectoryPicker() {
  * 所以它是「手机能跑」的现成方案，不需要 Android SDK。
  *
  * @param {Iterable<File>|FileList} input
- * @returns {{files:object[], truncated:boolean}}
+ * @returns {{files:object[], truncated:boolean, blobs:Map<string,File>}}
  */
 export function filesFromInput(input) {
   const list = Array.from(input ?? []);
   const truncated = list.length > MAX_FILES;
+  const blobs = new Map();
   const files = list.slice(0, MAX_FILES).map((file) => {
     const relative = file.webkitRelativePath || file.name;
     const parts = relative.split("/").filter(Boolean);
+    blobs.set(relative, file);
     return {
       id: relative,
       name: file.name,
@@ -37,7 +39,7 @@ export function filesFromInput(input) {
       modifiedAt: formatDate(file.lastModified),
     };
   });
-  return { files, truncated };
+  return { files, truncated, blobs };
 }
 
 function formatDate(ms) {
@@ -57,6 +59,7 @@ export async function pickDirectory() {
   }
   const root = await window.showDirectoryPicker({ mode: "read" });
   const files = [];
+  const blobs = new Map();
   let truncated = false;
 
   async function walk(dir, prefix) {
@@ -70,6 +73,7 @@ export async function pickDirectory() {
       } else {
         const file = await entry.getFile();
         const path = `${prefix}${entry.name}`;
+        blobs.set(path, file);
         const top = prefix.split("/").filter(Boolean)[0];
         files.push({
           id: path,
@@ -86,5 +90,5 @@ export async function pickDirectory() {
   }
 
   await walk(root, "");
-  return { files, truncated, source: root.name };
+  return { files, truncated, source: root.name, blobs };
 }

@@ -16,6 +16,7 @@
 | 索引持久化 + 增量更新 | ✅ | `persist.test.js` 7 + `persist.idb.test.js` 4 + `ui.restore.test.js` 4（含变异验证：禁用 restore 会失败） |
 | 反事实解释 + 查询纠错 | ✅ | `assist.test.js` 12 + `ui.assist.test.js` 5（含变异验证：改坏选择器会失败） |
 | 时间轴（按年/月聚合，点柱即搜） | ✅ | `timeline.test.js` 9 + `ui.timeline.test.js` 3（含变异验证） |
+| 重复文件检测（大小分组 + SHA-256） | ✅ | `duplicates.test.js` 7 + `ui.duplicates.test.js` 3 + `view.test.js` 3（含变异验证：误合并会失败） |
 | HTML 报告 | ✅ | `view.test.js` 9（含"无外链""恶意文件名转义"） |
 | 部署（GitHub Pages） | ✅ | 首页 200；模块 MIME `application/javascript`；Actions 两次 build 全绿 |
 | 精确性修复 | ✅ | 等级规则不再把全部语义标签塞给文件；`简历` 不再混入「去年的发票」 |

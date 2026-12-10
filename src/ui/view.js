@@ -328,4 +328,54 @@ ${blocks}
 </section>`;
 }
 
+/**
+ * 重复文件面板：按组列出，显示可回收空间与来源目录。
+ * 只做「报告」，不提供删除——破坏性动作不在本项目范围内。
+ * @param {{groups:object[], totalWastedKB:number, checkedFiles:number, skippedFiles:number}|null} result
+ * @returns {string}
+ */
+export function renderDuplicates(result) {
+  if (!result) return "";
+
+  const groups = Array.isArray(result.groups) ? result.groups : [];
+  const skipped = Number(result.skippedFiles) || 0;
+  const skippedNote =
+    skipped > 0
+      ? `<p class="dup-note">有 ${skipped} 个文件无法读取内容，已跳过（不影响其余结果）。</p>`
+      : "";
+
+  if (groups.length === 0) {
+    return `<section class="duplicates">
+  <h2>重复文件 <small>已比对 ${Number(result.checkedFiles) || 0} 个同尺寸文件</small></h2>
+  <p class="dup-empty">没有发现重复文件。</p>
+  ${skippedNote}
+</section>`;
+  }
+
+  const blocks = groups
+    .map((group, index) => {
+      const files = group.files
+        .map(
+          (file) =>
+            `<li><span class="dup-name">${escapeHtml(file.name)}</span><span class="dup-loc">${escapeHtml(file.location ?? "")}</span></li>`,
+        )
+        .join("");
+      return `<div class="dup-group">
+  <div class="dup-head">
+    <span class="dup-index">#${index + 1}</span>
+    <span class="dup-waste">可回收 ${sizeText(group.wastedKB)}</span>
+    <span class="dup-count">${group.files.length} 份相同内容</span>
+  </div>
+  <ul class="dup-files">${files}</ul>
+</div>`;
+    })
+    .join("\n");
+
+  return `<section class="duplicates">
+  <h2>重复文件 <small>共 ${groups.length} 组 · 可回收 ${sizeText(result.totalWastedKB)}</small></h2>
+  ${blocks}
+  ${skippedNote}
+</section>`;
+}
+
 export { LEVEL_WEIGHT, TYPE_LABEL };
