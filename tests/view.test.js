@@ -15,6 +15,7 @@ import {
   renderCorrection,
   renderTimeline,
   renderDuplicates,
+  duplicateHint,
 } from "../src/ui/view.js";
 import { SAMPLE_FILES } from "./fixtures.js";
 import { search, buildTimeline } from "../src/core/index.js";
@@ -208,6 +209,45 @@ test("renderDuplicates: 没有重复时给明确结论，而不是空白", () =>
 test("renderDuplicates: 有文件被跳过时如实说明", () => {
   const html = renderDuplicates({ groups: [], totalWastedKB: 0, checkedFiles: 3, skippedFiles: 2 });
   assert.ok(html.includes("跳过") || html.includes("无法读取"), "应说明有文件没读成");
+});
+
+// ---------------------------------------------------------------- 重复检测提示
+test("duplicateHint: 示例数据下说清「示例数据没有真实文件」", () => {
+  const hint = duplicateHint({ source: "示例数据", hasBlobs: false, restored: false });
+  assert.ok(hint.includes("示例数据"), `实际 ${hint}`);
+});
+
+test("duplicateHint: 恢复的扫描结果要说「内容没有被保存」，不能说成示例数据", () => {
+  const hint = duplicateHint({ source: "本地目录 · 我的文件", hasBlobs: false, restored: true });
+  assert.ok(hint.includes("恢复"), `应说明这是恢复的结果，实际 ${hint}`);
+  assert.ok(!hint.includes("示例数据"), `不应误称示例数据，实际 ${hint}`);
+  assert.ok(hint.includes("重新选择目录"), `应告诉用户下一步怎么做，实际 ${hint}`);
+});
+
+test("duplicateHint: 有文件内容时不需要提示", () => {
+  assert.equal(duplicateHint({ source: "本地目录", hasBlobs: true, restored: false }), "");
+});
+
+// ---------------------------------------------------------------- 键盘选中态
+test("renderResultCards: 给当前选中的卡片加高亮类", () => {
+  const { results } = search(SAMPLE_FILES, "发票");
+  const html = renderResultCards(results, 1);
+  const cards = html.split("<article").slice(1);
+  assert.ok(cards[0].includes("is-active") === false, "第一张不应高亮");
+  assert.ok(cards[1].includes("is-active"), "第二张应高亮");
+});
+
+test("renderResultCards: 未选中时没有任何高亮", () => {
+  const { results } = search(SAMPLE_FILES, "发票");
+  assert.ok(!renderResultCards(results, -1).includes("is-active"));
+  assert.ok(!renderResultCards(results).includes("is-active"));
+});
+
+test("renderFileList: 文件行也支持键盘选中态", () => {
+  const html = renderFileList(SAMPLE_FILES.slice(0, 3), 2);
+  const rows = html.split("<li").slice(1);
+  assert.ok(rows[2].includes("is-active"), "第三行应高亮");
+  assert.ok(!rows[0].includes("is-active"), "第一行不应高亮");
 });
 
 console.log(`\n${pass} passed, ${failures.length} failed`);

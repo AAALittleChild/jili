@@ -164,6 +164,14 @@ button.primary {
 
 .file-row:hover, .result:hover { border-color: var(--line); background: #101720; }
 
+/* 键盘选中态：和 hover 区分开，要一直可见 */
+.file-row.is-active,
+.result.is-active {
+  border-color: var(--accent);
+  background: #0f1b26;
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
 .file-row { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-items: center; }
 .file-row .fmeta { grid-column: 2; color: var(--muted); font-size: 12px; }
 .fname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

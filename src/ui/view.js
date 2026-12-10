@@ -32,17 +32,19 @@ function sizeText(sizeKB) {
 /**
  * 文件列表（扫描结果视图）
  * @param {object[]} files
+ * @param {number} [activeIndex] 键盘选中的行，-1 表示没有
  * @returns {string}
  */
-export function renderFileList(files) {
+export function renderFileList(files, activeIndex = -1) {
   const list = Array.isArray(files) ? files : [];
   if (list.length === 0) {
     return `<p class="empty">还没有文件。加载示例数据，或选择一个本地目录。</p>`;
   }
   const rows = list
-    .map((file) => {
+    .map((file, index) => {
       const meta = metaOf(file);
-      return `<li class="file-row" data-id="${escapeHtml(file.id)}" tabindex="0">
+      const active = index === activeIndex ? " is-active" : "";
+      return `<li class="file-row${active}" data-id="${escapeHtml(file.id)}" tabindex="0">
   ${badge(meta.level)}
   <span class="fname">${escapeHtml(file.name)}</span>
   <span class="fmeta">${escapeHtml(file.location ?? "")} · ${escapeHtml(sizeText(file.sizeKB))} · ${escapeHtml(file.modifiedAt ?? "")}</span>
@@ -55,17 +57,19 @@ export function renderFileList(files) {
 /**
  * 检索结果卡片：名字 + 分数 + 人话理由
  * @param {object[]} results search() 的 results
+ * @param {number} [activeIndex] 键盘选中的卡片，-1 表示没有
  * @returns {string}
  */
-export function renderResultCards(results) {
+export function renderResultCards(results, activeIndex = -1) {
   const list = Array.isArray(results) ? results : [];
   if (list.length === 0) return `<p class="empty">没有命中。换个说法试试，比如「去年的发票」「大于100MB的视频」。</p>`;
 
   return list
-    .map((entry) => {
+    .map((entry, index) => {
       const meta = entry.meta ?? metaOf(entry.file);
       const score = Number(entry.score ?? 0).toFixed(2);
-      return `<article class="result" data-id="${escapeHtml(entry.file.id)}" tabindex="0">
+      const active = index === activeIndex ? " is-active" : "";
+      return `<article class="result${active}" data-id="${escapeHtml(entry.file.id)}" tabindex="0">
   <header>
     ${badge(meta.level)}
     <h3>${escapeHtml(entry.file.name)}</h3>
@@ -376,6 +380,23 @@ export function renderDuplicates(result) {
   ${blocks}
   ${skippedNote}
 </section>`;
+}
+
+/**
+ * 「查重复」不可用时该说什么。
+ * 三种情况要分开讲，否则用户会以为自己看的是示例数据。
+ * @param {{source?:string, hasBlobs?:boolean, restored?:boolean}} input
+ * @returns {string} 空串表示可以直接跑
+ */
+export function duplicateHint({ source = "", hasBlobs = false, restored = false } = {}) {
+  if (hasBlobs) return "";
+  if (restored) {
+    return "当前是恢复的扫描结果，文件内容不会被保存（隐私优先）。请重新选择目录后再查重复。";
+  }
+  if (source === "示例数据") {
+    return "重复检测需要文件内容：示例数据不含真实文件，请先「选择本地目录」。";
+  }
+  return "还没有可用的文件内容，请先选择本地目录。";
 }
 
 export { LEVEL_WEIGHT, TYPE_LABEL };

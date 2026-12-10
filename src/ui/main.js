@@ -15,8 +15,10 @@ import {
   renderCorrection,
   renderTimeline,
   renderDuplicates,
+  duplicateHint,
 } from "./view.js";
 import { pickDirectory, supportsDirectoryPicker, filesFromInput } from "./adapters.js";
+import { nextIndex, clampIndex } from "./keys.js";
 import { diffScans, toSnapshot, loadSnapshot, saveSnapshot } from "./persist.js";
 
 const state = {
@@ -29,6 +31,8 @@ const state = {
   suggestion: null,
   // 扫描时保留下来的 File 句柄，只在内存里，用于内容哈希；不落盘、不上传
   blobs: new Map(),
+  // 键盘选中的行/卡片下标，-1 表示没有
+  activeIndex: -1,
   // 上一次「真正扫描出来」的清单，用来算增量（示例数据不算扫描基线）
   scanBase: null,
 };
@@ -59,12 +63,12 @@ function renderStats() {
 function renderPanes() {
   if (state.result) {
     const { results, note } = state.result;
-    $("list").innerHTML = `<h2>检索结果 <small>${results.length} 项</small></h2>${renderResultCards(results)}`;
+    $("list").innerHTML = `<h2>检索结果 <small>${results.length} 项</small></h2>${renderResultCards(results, state.activeIndex)}`;
     if (note) {
       $("list").insertAdjacentHTML("beforeend", `<p class="note inline">${note}</p>`);
     }
   } else {
-    $("list").innerHTML = `<h2>文件清单 <small>${state.files.length} 个</small></h2>${renderFileList(state.files)}`;
+    $("list").innerHTML = `<h2>文件清单 <small>${state.files.length} 个</small></h2>${renderFileList(state.files, state.activeIndex)}`;
   }
 
   if (state.selected) {
@@ -76,8 +80,7 @@ function renderPanes() {
 
 function render() {
   renderStats();
-  renderPanes();
-  const timelineSlot = $("timeline");
+  renderPanes();  const timelineSlot = $("timeline");
   if (timelineSlot) timelineSlot.innerHTML = renderTimeline(buildTimeline(state.files));
   $("source-pill").textContent = state.source;
   $("engine-state").textContent =
@@ -104,6 +107,7 @@ function renderAssist() {
 function runSearch(query, options = {}) {
   state.query = query;
   state.selected = null;
+  state.activeIndex = -1;
   state.suggestion = suggestCorrection(query);
   if (!query.trim()) {
     state.result = null;
@@ -142,7 +146,13 @@ async function runDuplicateCheck() {
 
   if (!state.blobs || state.blobs.size === 0) {
     slot.innerHTML = "";
-    setNote("重复检测需要文件内容：示例数据不含真实文件，请先「选择本地目录」。");
+    setNote(
+      duplicateHint({
+        source: state.source,
+        hasBlobs: false,
+        restored: Boolean(state.scanBase) && state.source !== "示例数据",
+      }),
+    );
     return;
   }
 
@@ -175,6 +185,7 @@ async function applyScan(files, source, truncated, blobs) {
   state.result = null;
   state.blobs = blobs instanceof Map ? blobs : new Map();
   state.selected = null;
+  state.activeIndex = -1;
   state.scanBase = files;
 
   const bits = [];
@@ -199,9 +210,27 @@ async function restore() {
   state.files = snapshot.files;
   state.source = snapshot.source || "上次扫描";
   state.scanBase = snapshot.files;
+  state.activeIndex = -1;
   const minutes = Math.max(0, Math.round((Date.now() - snapshot.scannedAt) / 60000));
   setNote(`已恢复上次扫描：${snapshot.files.length} 个文件，${minutes} 分钟前`);
   render();
+}
+
+/** 当前列表里能键盘选中的条目（结果卡或文件行） */
+function visibleItems() {
+  if (state.result) return state.result.results.map((entry) => ({ file: entry.file, entry }));
+  return state.files.map((file) => ({ file, entry: null }));
+}
+
+/** 把当前选中项展开到右侧证据面板 */
+function selectActive() {
+  const items = visibleItems();
+  const index = clampIndex(state.activeIndex, items.length);
+  if (index < 0) return;
+  const item = items[index];
+  state.activeIndex = index;
+  state.selected = item.entry ?? toEntry(item.file);
+  renderPanes();
 }
 
 function boot() {
@@ -219,6 +248,7 @@ function boot() {
     state.selected = null;
     state.suggestion = null;
     state.blobs = new Map();
+    state.activeIndex = -1;
     $("q").value = "";
     setNote("");
     renderAssist();
@@ -319,6 +349,39 @@ function boot() {
       state.selected = toEntry(file);
     }
     renderPanes();
+  });
+
+  document.addEventListener("keydown", (event) => {
+    const key = event.key;
+    const tag = String(event.target?.tagName ?? "").toLowerCase();
+    const typing = tag === "input" || tag === "textarea" || tag === "select";
+
+    if (key === "ArrowDown" || key === "ArrowUp") {
+      const length = visibleItems().length;
+      if (length === 0) return;
+      event.preventDefault?.();
+      state.activeIndex = nextIndex(state.activeIndex, key === "ArrowDown" ? 1 : -1, length);
+      renderPanes();
+      return;
+    }
+
+    if (key === "Enter" && !typing) {
+      selectActive();
+      return;
+    }
+
+    // 「/」快速定位搜索框，但不要在输入框里吃掉这个字符
+    if (key === "/" && !typing) {
+      event.preventDefault?.();
+      $("q").focus();
+      return;
+    }
+
+    if (key === "Escape") {
+      state.activeIndex = -1;
+      if (typing) event.target.blur?.();
+      renderPanes();
+    }
   });
 
   // 异步恢复上次扫描；失败时保持示例数据可用
