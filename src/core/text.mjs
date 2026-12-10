@@ -1,0 +1,178 @@
+/**
+ * 文本层：归一化、分词、同义扩展、查询解析。
+ * 全部纯函数、零依赖，可被 Node 测试与浏览器 UI 共用。
+ */
+
+/** 常见繁体 → 简体（只覆盖文件命名里高频出现的字，不做通用转换） */
+const TW2CN = {
+  發: "发", 票: "票", 證: "证", 護: "护", 銀: "银", 帳: "账", 賬: "账",
+  約: "约", 憑: "凭", 據: "据", 圖: "图", 錄: "录", 專: "专", 案: "案",
+  電: "电", 話: "话", 網: "网", 檔: "档", 資: "资", 產: "产", 學: "学",
+  醫: "医", 療: "疗", 個: "个", 人: "人", 報: "报", 銷: "销", 費: "费",
+  稅: "税", 單: "单", 對: "对", 戶: "户", 碼: "码", 點: "点",
+  紋: "纹", 簽: "签", 駕: "驾", 駛: "驶",
+};
+
+const STOP = new Set([
+  "的", "了", "在", "是", "我", "有", "和", "就", "不", "都", "把", "被",
+  "这", "那", "个", "些", "什么", "吗", "吧", "呢", "啊", "与", "及", "或",
+  "the", "a", "an", "is", "are", "was", "were", "in", "on", "at", "to", "of",
+  "and", "or", "for", "with", "by", "from", "as", "it", "this", "that",
+]);
+
+/** 文件域词典（正向最大匹配用；条目越贴近文件名越有效） */
+const DICT = new Set([
+  "身份证", "身份", "证件", "护照", "签证", "驾驶证", "行驶证", "银行卡", "银行", "信用卡",
+  "工资", "流水", "账单", "发票", "报销", "存款", "理财", "股票", "基金",
+  "合同", "协议", "保密", "证书", "营业执照", "判决", "诉讼", "简历",
+  "通讯录", "备份", "导出", "聊天记录", "微信", "截图", "验证码",
+  "指纹", "人脸", "虹膜", "声纹", "密码", "私钥", "凭证", "社保", "保险",
+  "病历", "体检", "录音", "会议", "纪要", "周报", "报告", "项目", "公司",
+  "去年的", "去年", "今年", "前年", "上月", "本月", "最近",
+  "照片", "图片", "相册", "视频", "音频", "文档", "压缩包", "安装包", "代码",
+  "大于", "小于", "超过", "低于", "所有", "全部", "哪些", "找出", "查找", "搜索",
+  "敏感", "机密", "风险", "安全", "加密", "保护", "未加密", "已加密",
+  "最大", "最小", "占用", "分布", "统计", "分析", "情况", "里面", "文件夹",
+]);
+
+const ASCII = /[a-z0-9]+/g;
+const HAN = /[\u4e00-\u9fa5]+/g;
+
+/**
+ * 归一化：NFKC（全角→半角）→ 小写 → 繁体归简 → 压缩空白。
+ * @param {string} input
+ * @returns {string}
+ */
+export function normalize(input) {
+  if (typeof input !== "string") return "";
+  const half = input.normalize("NFKC").toLowerCase();
+  let out = "";
+  for (const ch of half) out += TW2CN[ch] ?? ch;
+  return out.replace(/\s+/g, " ").trim();
+}
+
+/**
+ * 中文正向最大匹配 + 英文数字切分。
+ * 中文单字不入索引（噪声过大），英文/数字长度 ≥2 才保留。
+ * @param {string} input
+ * @returns {string[]}
+ */
+export function tokenize(input) {
+  const text = normalize(input);
+  if (!text) return [];
+  const tokens = [];
+
+  for (const word of text.match(ASCII) ?? []) {
+    if (word.length >= 2 && !STOP.has(word)) tokens.push(word);
+  }
+
+  for (const run of text.match(HAN) ?? []) {
+    let i = 0;
+    while (i < run.length) {
+      let matched = false;
+      const maxLen = Math.min(6, run.length - i);
+      for (let len = maxLen; len >= 2; len -= 1) {
+        const word = run.slice(i, i + len);
+        if (DICT.has(word)) {
+          if (!STOP.has(word)) tokens.push(word);
+          i += len;
+          matched = true;
+          break;
+        }
+      }
+      if (!matched) i += 1;
+    }
+  }
+
+  return tokens;
+}
+
+/** 同义 / 上位词 / 常见别名扩展 */
+const SYNONYMS = {
+  证件: ["身份证", "护照", "驾驶证", "签证"],
+  身份: ["身份证", "护照", "证件"],
+  钱: ["发票", "账单", "工资", "流水"],
+  财务: ["发票", "账单", "工资", "流水", "报销"],
+  合同: ["协议", "保密"],
+  照片: ["图片", "截图", "相册"],
+  备份: ["导出", "聊天记录", "dump"],
+  密码: ["私钥", "凭证", "密码本"],
+  录音: ["音频", "会议", "纪要"],
+  公司: ["项目", "企业", "营业执照"],
+};
+
+/**
+ * 同义扩展：保留原词，追加同义词，去重且不重复原词。
+ * @param {string[]} tokens
+ * @param {number} [maxPerToken]
+ * @returns {string[]}
+ */
+export function expand(tokens, maxPerToken = 6) {
+  const seen = new Set();
+  const out = [];
+  const push = (word) => {
+    if (!word || seen.has(word)) return;
+    seen.add(word);
+    out.push(word);
+  };
+
+  for (const token of tokens) {
+    push(token);
+    for (const syn of SYNONYMS[token] ?? []) {
+      if (out.filter((t) => (SYNONYMS[token] ?? []).includes(t)).length >= maxPerToken) break;
+      push(syn);
+    }
+  }
+  return out;
+}
+
+const TYPE_WORDS = [
+  { type: "image", re: /图片|照片|截图|相册/ },
+  { type: "video", re: /视频|影片|录像/ },
+  { type: "audio", re: /音频|录音|声音/ },
+  { type: "pdf", re: /\bpdf\b/ },
+  { type: "doc", re: /文档|word|docx?|表格|excel/ },
+  { type: "archive", re: /压缩包|归档|备份包|zip|rar/ },
+  { type: "apk", re: /安装包|apk/ },
+  { type: "code", re: /代码|源码/ },
+];
+
+const CATEGORY_WORDS = [
+  { category: "财务", re: /发票|账单|工资|流水|报销|理财|银行/ },
+  { category: "身份", re: /身份证|护照|签证|驾驶证|证件/ },
+  { category: "法律", re: /合同|协议|保密|执照|判决|诉讼/ },
+  { category: "生物识别", re: /指纹|人脸|虹膜|声纹/ },
+  { category: "备份", re: /备份|导出|聊天记录|通讯录/ },
+];
+
+const SIZE_RE = /(大于|超过|高于|>|小于|低于|<)\s*(\d+(?:\.\d+)?)\s*(kb|mb|gb)/;
+
+/**
+ * 把自然语言查询解析成结构化约束 + 关键词。
+ * @param {string} query
+ * @returns {{keywords:string[], year:number|null, type:string|null, category:string|null, minSizeKB:number|null, maxSizeKB:number|null}}
+ */
+export function parseQuery(query) {
+  const text = normalize(query);
+  const year = (() => {
+    if (/去年/.test(text)) return new Date().getFullYear() - 1;
+    if (/前年/.test(text)) return new Date().getFullYear() - 2;
+    if (/今年/.test(text)) return new Date().getFullYear();
+    const explicit = text.match(/(20\d{2})\s*年?/);
+    return explicit ? Number(explicit[1]) : null;
+  })();
+
+  const type = TYPE_WORDS.find((t) => t.re.test(text))?.type ?? null;
+  const category = CATEGORY_WORDS.find((c) => c.re.test(text))?.category ?? null;
+
+  let minSizeKB = null;
+  let maxSizeKB = null;
+  const size = text.match(SIZE_RE);
+  if (size) {
+    const value = Number(size[2]) * (size[3] === "gb" ? 1024 * 1024 : size[3] === "mb" ? 1024 : 1);
+    if (/大于|超过|高于|>/.test(size[1])) minSizeKB = Math.round(value);
+    else maxSizeKB = Math.round(value);
+  }
+
+  return { keywords: tokenize(query), year, type, category, minSizeKB, maxSizeKB };
+}
