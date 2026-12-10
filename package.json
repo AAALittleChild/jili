@@ -3,26 +3,10 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "迹理 — 可解释的本地文件隐私检索",
+  "description": "迹理 — 可解释的本地文件隐私检索（零依赖，无构建步骤）",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview",
-    "test": "node tests/core.test.mjs",
-    "check": "tsc -p tsconfig.json --noEmit",
-    "lint": "eslint src tests"
-  },
-  "dependencies": {
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1"
-  },
-  "devDependencies": {
-    "@eslint/js": "^9.25.0",
-    "@types/react": "^18.3.12",
-    "@types/react-dom": "^18.3.1",
-    "@vitejs/plugin-react": "^4.4.1",
-    "eslint": "^9.25.0",
-    "typescript": "~5.8.3",
-    "vite": "^6.3.5"
+    "start": "node scripts/serve.mjs",
+    "test": "node tests/core.test.mjs && node tests/acceptance.test.mjs && node tests/view.test.mjs && node tests/ui.boot.test.mjs",
+    "check": "node scripts/check.mjs"
   }
 }

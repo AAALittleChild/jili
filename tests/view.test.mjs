@@ -1,0 +1,85 @@
+/**
+ * 视图层测试（纯字符串渲染，不依赖 DOM 与浏览器）。
+ * 这让「界面长什么样」这件事也能在 Node 里被验证，而不是只靠肉眼看。
+ */
+import assert from "node:assert/strict";
+import {
+  escapeHtml,
+  renderFileList,
+  renderResultCards,
+  renderEvidence,
+  computeStats,
+  renderReport,
+} from "../src/ui/view.js";
+import { SAMPLE_FILES } from "./fixtures.mjs";
+import { search } from "../src/core/index.mjs";
+
+let pass = 0;
+const failures = [];
+
+function test(name, fn) {
+  try {
+    fn();
+    pass += 1;
+    console.log(`✔ ${name}`);
+  } catch (error) {
+    failures.push({ name, message: error.message });
+    console.log(`✘ ${name}`);
+    console.log(`    ${String(error.message).split("\n").slice(0, 3).join("\n    ")}`);
+  }
+}
+
+test("escapeHtml: 尖括号与引号被转义（文件名不可信）", () => {
+  assert.equal(escapeHtml('<img src=x onerror="别执行">'), "&lt;img src=x onerror=&quot;别执行&quot;&gt;");
+});
+
+test("renderFileList: 渲染文件名与敏感等级徽标", () => {
+  const html = renderFileList(SAMPLE_FILES.slice(0, 3));
+  assert.ok(html.includes("身份证_正面.jpg"), "应包含文件名");
+  assert.ok(html.includes("L4"), "应包含等级徽标");
+  assert.ok(html.includes("DCIM/相册"), "应包含来源目录，便于区分同名文件");
+});
+
+test("renderFileList: 恶意文件名不会注入标签", () => {
+  const html = renderFileList([
+    { id: "/x", name: "<script>alert(1)</script>.jpg", location: "Download", type: "image", sizeKB: 1, modifiedAt: "2026-01-01 00:00" },
+  ]);
+  assert.ok(!html.includes("<script>"), "未转义的文件名会变成真的标签");
+});
+
+test("renderResultCards: 展示理由与分数，而不是只给一个名字", () => {
+  const { results } = search(SAMPLE_FILES, "身份证");
+  const html = renderResultCards(results);
+  assert.ok(html.includes("身份证_正面.jpg"));
+  assert.ok(/0\.\d\d/.test(html) || html.includes("分"), "应展示得分");
+  assert.ok(html.includes("命中"), "应展示命中理由");
+});
+
+test("renderEvidence: 列出命中的词、规则与分项得分", () => {
+  const { results } = search(SAMPLE_FILES, "工资流水");
+  const html = renderEvidence(results[0]);
+  assert.ok(html.includes("工资"), "应列出命中词");
+  assert.ok(html.includes("规则"), "应展示规则证据");
+  assert.ok(html.includes("词法"), "应展示分项得分构成");
+});
+
+test("computeStats: 按等级与类型统计，总数等于文件数", () => {
+  const stats = computeStats(SAMPLE_FILES);
+  assert.equal(stats.total, SAMPLE_FILES.length);
+  const sum = stats.levels.L1 + stats.levels.L2 + stats.levels.L3 + stats.levels.L4;
+  assert.equal(sum, SAMPLE_FILES.length, "各等级之和应等于总数");
+  assert.ok(stats.types.pdf > 0, "示例数据里应有 pdf");
+});
+
+test("renderReport: 纯文本报告包含标题、查询、明细与统计", () => {
+  const { results } = search(SAMPLE_FILES, "身份证");
+  const text = renderReport({ files: SAMPLE_FILES, results, query: "身份证" });
+  assert.ok(text.includes("迹理"), "应有产品名");
+  assert.ok(text.includes("身份证"), "应回显查询");
+  assert.ok(text.includes("身份证_正面.jpg"), "应包含结果明细");
+  assert.ok(text.includes("L4"), "应包含等级分布");
+  assert.ok(!/<[a-z]/i.test(text), "报告是纯文本，不应含标签");
+});
+
+console.log(`\n${pass} passed, ${failures.length} failed`);
+if (failures.length > 0) process.exit(1);
