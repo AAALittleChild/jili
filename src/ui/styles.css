@@ -205,6 +205,32 @@ code {
 .muted, .empty { color: var(--muted); font-size: 13px; }
 .empty { margin: 0; }
 
+/* 查询辅助：纠错建议与「放宽 X」胶囊 */
+.assist-slot:empty { display: none; }
+
+.assist {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.assist-hint { color: var(--muted); font-size: 13px; }
+
+.chip {
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid #2a3a4d;
+  background: #121b26;
+  color: var(--accent);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+
+.chip:hover { border-color: var(--accent); background: #16222f; }
+
 .foot {
   display: flex;
   justify-content: space-between;

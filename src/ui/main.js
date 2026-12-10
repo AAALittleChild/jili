@@ -2,7 +2,7 @@
  * 界面装配：只负责「读事件 → 调内核 → 用 view 渲染」。
  * 没有框架，没有构建步骤，浏览器直接跑 ES 模块。
  */
-import { search } from "../core/index.js";
+import { search, suggestCorrection } from "../core/index.js";
 import { SAMPLE_FILES } from "../core/sample.js";
 import { classify } from "../core/rules.js";
 import {
@@ -11,6 +11,8 @@ import {
   renderEvidence,
   computeStats,
   renderReportHtml,
+  renderAlternatives,
+  renderCorrection,
 } from "./view.js";
 import { pickDirectory, supportsDirectoryPicker, filesFromInput } from "./adapters.js";
 import { diffScans, toSnapshot, loadSnapshot, saveSnapshot } from "./persist.js";
@@ -21,6 +23,8 @@ const state = {
   query: "",
   result: null,
   selected: null,
+  // 错字纠正建议（点了才生效）
+  suggestion: null,
   // 上一次「真正扫描出来」的清单，用来算增量（示例数据不算扫描基线）
   scanBase: null,
 };
@@ -78,18 +82,34 @@ function toEntry(file) {
   return { file, meta: classify(file.name, file.path), parts: { lexical: 0, rule: 0, attr: 0 }, matchedTokens: [], reason: "" };
 }
 
-function runSearch(query) {
+/** 渲染搜索框下方的辅助提示：纠错建议 + 「放宽 X」胶囊 */
+function renderAssist() {
+  const slot = $("assist");
+  if (!slot) return;
+  const correction = renderCorrection(state.suggestion);
+  const alternatives = state.result ? renderAlternatives(state.result.alternatives) : "";
+  slot.innerHTML = `${correction}${alternatives}`;
+}
+
+/**
+ * @param {string} query
+ * @param {{ignore?:string[]}} [options] 传 ignore 表示这次先不管某个约束（供「放宽」标签用）
+ */
+function runSearch(query, options = {}) {
   state.query = query;
   state.selected = null;
+  state.suggestion = suggestCorrection(query);
   if (!query.trim()) {
     state.result = null;
     setNote("");
+    renderAssist();
     render();
     return;
   }
-  const result = search(state.files, query);
+  const result = search(state.files, query, options);
   state.result = result;
   setNote(result.note ?? "");
+  renderAssist();
   render();
 }
 
@@ -148,8 +168,10 @@ function boot() {
     state.source = "示例数据";
     state.result = null;
     state.selected = null;
+    state.suggestion = null;
     $("q").value = "";
     setNote("");
+    renderAssist();
     render();
   });
 
@@ -198,6 +220,22 @@ function boot() {
   });
 
   document.addEventListener("click", (event) => {
+    // 「放宽 X」：本次先不管这个约束，不改写用户的查询文本
+    const relax = event.target.closest("[data-relax]");
+    if (relax) {
+      runSearch(state.query, { ignore: [relax.getAttribute("data-relax")] });
+      return;
+    }
+
+    // 纠错建议：点了才替换
+    const correct = event.target.closest("[data-correct]");
+    if (correct) {
+      const word = correct.getAttribute("data-correct");
+      $("q").value = word;
+      runSearch(word);
+      return;
+    }
+
     const row = event.target.closest("[data-id]");
     if (!row) return;
     const id = row.getAttribute("data-id");
