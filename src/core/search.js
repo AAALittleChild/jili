@@ -68,20 +68,19 @@ function buildReason(entry, note) {
   return bits.join("；");
 }
 
+/** 约束的可读标签，用于「放宽 X 会多出 N 条」 */
+const CONSTRAINT_LABELS = {
+  year: (value) => `年份 ${value}`,
+  type: (value) => `类型 ${TYPE_LABEL[value] ?? value}`,
+  minSizeKB: (value) => `大于 ${value} KB`,
+  maxSizeKB: (value) => `小于 ${value} KB`,
+};
+
 /**
- * @param {object[]} files 文件记录（含 id/name/path/location/type/sizeKB/modifiedAt）
- * @param {string} query 自然语言查询
- * @param {{limit?:number}} [options]
+ * 跑一次完整管线（不含反事实计算）。
  * @returns {{results:object[], stages:object[], note:string|null}}
  */
-export function search(files, query, options = {}) {
-  const limit = options.limit ?? 12;
-  if (!normalize(query)) return { results: [], stages: [], note: null };
-
-  const parsed = parseQuery(query);
-  const terms = expand(tokenize(query));
-  const list = Array.isArray(files) ? files : [];
-
+function execute(list, parsed, terms, limit) {
   const metaOf = new Map(list.map((file) => [file.id, classify(file.name, file.path)]));
 
   const hardMatch = (file) => {
@@ -115,14 +114,13 @@ export function search(files, query, options = {}) {
       const rule = ruleScore(meta, parsed);
       const attr = attrScore(file, parsed);
       const score = WEIGHTS.lexical * lexical + WEIGHTS.rule * rule + WEIGHTS.attr * attr;
-      const entry = {
+      return {
         file,
         meta,
         score,
         parts: { lexical, rule, attr },
         matchedTokens: terms.filter((term) => tokenSet.get(file.id).has(term)),
       };
-      return entry;
     })
     // 只保留「真的相关」的结果：命中关键词，或命中查询指向的语义类别。
     // 仅靠敏感等级高不算相关——否则任何查询都会把所有 L4 文件倒出来。
@@ -143,4 +141,44 @@ export function search(files, query, options = {}) {
     ],
     note,
   };
+}
+
+/**
+ * 反事实：哪个约束去掉之后会多出结果，多出几条。
+ * 这是「为什么不在」那一半的解释——用户最需要、竞品最缺。
+ */
+function buildAlternatives(list, parsed, terms, limit, baseCount) {
+  const out = [];
+  for (const key of ["year", "type", "minSizeKB", "maxSizeKB"]) {
+    if (!parsed[key]) continue;
+    const relaxed = { ...parsed, [key]: null };
+    const extra = execute(list, relaxed, terms, limit).results.length - baseCount;
+    if (extra > 0) out.push({ drop: key, label: CONSTRAINT_LABELS[key](parsed[key]), extra });
+  }
+  return out.sort((a, b) => b.extra - a.extra);
+}
+
+/**
+ * @param {object[]} files 文件记录（含 id/name/path/location/type/sizeKB/modifiedAt）
+ * @param {string} query 自然语言查询
+ * @param {{limit?:number}} [options]
+ * @returns {{results:object[], alternatives:object[], stages:object[], note:string|null}}
+ */
+export function search(files, query, options = {}) {
+  const limit = options.limit ?? 12;
+  const ignore = new Set(Array.isArray(options.ignore) ? options.ignore : []);
+  if (!normalize(query)) return { results: [], alternatives: [], stages: [], note: null };
+
+  const parsed = parseQuery(query);
+  // 供界面上的「放宽 X」标签使用：单次跳过某个约束，不改写用户输入的查询
+  for (const key of ignore) {
+    if (key in parsed) parsed[key] = null;
+  }
+  const terms = expand(tokenize(query));
+  const list = Array.isArray(files) ? files : [];
+
+  const base = execute(list, parsed, terms, limit);
+  const alternatives = buildAlternatives(list, parsed, terms, limit, base.results.length);
+
+  return { ...base, alternatives };
 }

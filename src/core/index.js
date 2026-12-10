@@ -2,7 +2,7 @@
  * 内核桶文件（barrel）—— 测试、UI、未来的 Android 适配层都只从这里导入。
  * 实现分散在 text / rules / bm25 / search 四个模块里。
  */
-export { normalize, tokenize, expand, parseQuery } from "./text.js";
+export { normalize, tokenize, expand, parseQuery, suggestCorrection } from "./text.js";
 export { classify, mapType, TYPE_LABEL, LEVEL_WEIGHT } from "./rules.js";
 export { buildIndex, bm25Score } from "./bm25.js";
 export { search, WEIGHTS } from "./search.js";

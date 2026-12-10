@@ -256,4 +256,31 @@ ${rows}
 </html>`;
 }
 
+/**
+ * 「放宽 X 会多出 N 条」的胶囊标签。
+ * @param {{drop:string,label:string,extra:number}[]} alternatives
+ * @returns {string}
+ */
+export function renderAlternatives(alternatives) {
+  const list = Array.isArray(alternatives) ? alternatives.filter((item) => item && item.extra > 0) : [];
+  if (list.length === 0) return "";
+  const chips = list
+    .map(
+      (item) =>
+        `<button class="chip" data-relax="${escapeHtml(item.drop)}" title="点一下，这次先不管这个条件">放宽${escapeHtml(item.label)} +${item.extra}</button>`,
+    )
+    .join("");
+  return `<div class="assist">${chips}</div>`;
+}
+
+/**
+ * 错字纠正提示：点了才改，不替用户做主。
+ * @param {string|null} suggestion
+ * @returns {string}
+ */
+export function renderCorrection(suggestion) {
+  if (!suggestion) return "";
+  return `<div class="assist"><span class="assist-hint">你是不是想搜：</span><button class="chip" data-correct="${escapeHtml(suggestion)}">${escapeHtml(suggestion)}</button></div>`;
+}
+
 export { LEVEL_WEIGHT, TYPE_LABEL };

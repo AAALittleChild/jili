@@ -176,3 +176,48 @@ export function parseQuery(query) {
 
   return { keywords: tokenize(query), year, type, category, minSizeKB, maxSizeKB };
 }
+
+/** Levenshtein 距离（用于错字纠正） */
+function editDistance(a, b) {
+  if (a === b) return 0;
+  const m = a.length;
+  const n = b.length;
+  if (m === 0) return n;
+  if (n === 0) return m;
+
+  let prev = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i += 1) {
+    const cur = [i];
+    for (let j = 1; j <= n; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost);
+    }
+    prev = cur;
+  }
+  return prev[n];
+}
+
+/**
+ * 查询纠错：离词典里某个词一个编辑距离时，给出建议；差太远就不猜。
+ * @param {string} query
+ * @returns {string|null}
+ */
+export function suggestCorrection(query) {
+  const text = normalize(query).replace(/\s+/g, "");
+  if (text.length < 2) return null;
+  if (DICT.has(text)) return null;
+
+  let best = null;
+  let bestDistance = Infinity;
+  for (const word of DICT) {
+    if (Math.abs(word.length - text.length) > 2) continue;
+    const distance = editDistance(text, word);
+    if (distance < bestDistance || (distance === bestDistance && best && word.length > best.length)) {
+      best = word;
+      bestDistance = distance;
+    }
+  }
+
+  const threshold = text.length <= 2 ? 1 : 2;
+  return best !== null && bestDistance <= threshold ? best : null;
+}

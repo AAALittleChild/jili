@@ -11,6 +11,8 @@ import {
   computeStats,
   renderReport,
   renderReportHtml,
+  renderAlternatives,
+  renderCorrection,
 } from "../src/ui/view.js";
 import { SAMPLE_FILES } from "./fixtures.js";
 import { search } from "../src/core/index.js";
@@ -107,6 +109,31 @@ test("renderReportHtml: 恶意文件名被转义，不产生可执行标签", ()
   const html = renderReportHtml({ files: [evil], results: [], query: "<script>" });
   assert.ok(!html.includes("<img src=x"), "文件名未转义");
   assert.ok(!html.includes("<script>"), "查询未转义");
+});
+
+// ---------------------------------------------------------------- 查询辅助
+test("renderAlternatives: 渲染成可点的放宽建议", () => {
+  const html = renderAlternatives([{ drop: "year", label: "年份 2025", extra: 1 }]);
+  assert.ok(html.includes("放宽"), "应含「放宽」字样");
+  assert.ok(html.includes('data-relax="year"'), "应标记要放宽的约束");
+  assert.ok(html.includes("+1"), "应显示会多出几条");
+});
+
+test("renderAlternatives: 空列表或无增量时返回空串", () => {
+  assert.equal(renderAlternatives([]), "");
+  assert.equal(renderAlternatives(null), "");
+  assert.equal(renderAlternatives([{ drop: "year", label: "x", extra: 0 }]), "");
+});
+
+test("renderCorrection: 渲染成可点的纠错建议", () => {
+  const html = renderCorrection("发票");
+  assert.ok(html.includes("你是不是想搜"), "应有提示语");
+  assert.ok(html.includes('data-correct="发票"'), "应带上纠正后的词");
+});
+
+test("renderCorrection: 没有建议时不占位", () => {
+  assert.equal(renderCorrection(null), "");
+  assert.equal(renderCorrection(""), "");
 });
 
 console.log(`\n${pass} passed, ${failures.length} failed`);
