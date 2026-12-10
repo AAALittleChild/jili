@@ -8,3 +8,4 @@ export { buildIndex, bm25Score } from "./bm25.js";
 export { search, WEIGHTS } from "./search.js";
 export { buildTimeline } from "./timeline.js";
 export { findDuplicates } from "./duplicates.js";
+export { findSimilar } from "./similar.js";

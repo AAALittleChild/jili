@@ -250,5 +250,28 @@ test("renderFileList: 文件行也支持键盘选中态", () => {
   assert.ok(!rows[0].includes("is-active"), "第一行不应高亮");
 });
 
+// ---------------------------------------------------------------- 相似文件
+test("renderEvidence: 传入相似列表时渲染出可点的相似文件", () => {
+  const { results } = search(SAMPLE_FILES, "身份证");
+  const html = renderEvidence(results[0], [
+    {
+      file: { id: "/p/护照.jpg", name: "护照_信息页.jpg", location: "Pictures" },
+      score: 0.55,
+      sharedTokens: ["身份", "图片"],
+    },
+  ]);
+
+  assert.ok(html.includes("相似文件"), "应有相似文件区块");
+  assert.ok(html.includes("护照_信息页.jpg"), "应列出相似文件名");
+  assert.ok(html.includes("0.55"), "应显示相似度");
+  assert.ok(html.includes("身份"), "应说明共同命中词");
+  assert.ok(html.includes('data-id="/p/护照.jpg"'), "应可点击跳转");
+});
+
+test("renderEvidence: 没有相似文件时不渲染空区块", () => {
+  const { results } = search(SAMPLE_FILES, "身份证");
+  assert.ok(!renderEvidence(results[0], []).includes("相似文件"));
+});
+
 console.log(`\n${pass} passed, ${failures.length} failed`);
 if (failures.length > 0) process.exit(1);

@@ -84,9 +84,10 @@ export function renderResultCards(results, activeIndex = -1) {
 /**
  * 判定证据面板：为什么是这个等级、为什么排这个位置
  * @param {object} entry
+ * @param {{file:object,score:number,sharedTokens:string[]}[]} [similar] 相似文件
  * @returns {string}
  */
-export function renderEvidence(entry) {
+export function renderEvidence(entry, similar = []) {
   if (!entry || !entry.file) return `<p class="empty">选一个结果，查看它的判定证据。</p>`;
   const meta = entry.meta ?? metaOf(entry.file);
   const parts = entry.parts ?? { lexical: 0, rule: 0, attr: 0 };
@@ -97,7 +98,7 @@ export function renderEvidence(entry) {
       : `<span class="muted">无直接命中词</span>`;
 
   return `<section class="evidence">
-  <h4>判定证据</h4>
+  <h4>判定证据 <small>${escapeHtml(entry.file.name)}</small></h4>
   <dl>
     <dt>敏感等级</dt><dd>${badge(meta.level)} ${escapeHtml(meta.rule ?? "未命中敏感规则")}</dd>
     <dt>命中词</dt><dd>${tokenHtml}</dd>
@@ -105,7 +106,37 @@ export function renderEvidence(entry) {
     <dt>分项得分</dt><dd>词法 ${parts.lexical.toFixed(2)} · 规则 ${parts.rule.toFixed(2)} · 属性 ${parts.attr.toFixed(2)}</dd>
     <dt>位置</dt><dd>${escapeHtml(entry.file.location ?? "")} · ${escapeHtml(entry.file.modifiedAt ?? "")}</dd>
   </dl>
+${renderSimilarBlock(similar)}
 </section>`;
+}
+
+/**
+ * 相似文件区块：可点，点一下切换到那个文件的证据。
+ * @param {{file:object,score:number,sharedTokens:string[]}[]} similar
+ * @returns {string}
+ */
+function renderSimilarBlock(similar) {
+  const list = Array.isArray(similar) ? similar.filter((item) => item && item.file) : [];
+  if (list.length === 0) return "";
+
+  const items = list
+    .map(
+      (item) => `<li>
+    <button class="sim-item" data-id="${escapeHtml(item.file.id)}" title="点一下看这个文件">
+      <span class="sim-name">${escapeHtml(item.file.name)}</span>
+      <span class="sim-score">${Number(item.score ?? 0).toFixed(2)}</span>
+      <span class="sim-shared">共同：${item.sharedTokens.map((t) => escapeHtml(t)).join(" ")}</span>
+    </button>
+  </li>`,
+    )
+    .join("\n");
+
+  return `  <div class="similar">
+    <h4>相似文件 <small>${list.length} 个</small></h4>
+    <ul class="sim-list">
+${items}
+    </ul>
+  </div>`;
 }
 
 /**

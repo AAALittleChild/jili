@@ -2,7 +2,7 @@
  * 界面装配：只负责「读事件 → 调内核 → 用 view 渲染」。
  * 没有框架，没有构建步骤，浏览器直接跑 ES 模块。
  */
-import { search, suggestCorrection, buildTimeline, findDuplicates } from "../core/index.js";
+import { search, suggestCorrection, buildTimeline, findDuplicates, findSimilar } from "../core/index.js";
 import { SAMPLE_FILES } from "../core/sample.js";
 import { classify } from "../core/rules.js";
 import {
@@ -72,7 +72,8 @@ function renderPanes() {
   }
 
   if (state.selected) {
-    $("evidence").innerHTML = renderEvidence(state.selected);
+    const similar = findSimilar(state.files, state.selected.file, { limit: 5 });
+    $("evidence").innerHTML = renderEvidence(state.selected, similar);
   } else {
     $("evidence").innerHTML = `<h2>判定证据</h2><p class="empty">点左边任意一条，查看它的等级依据与得分构成。</p>`;
   }
