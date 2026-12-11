@@ -36,6 +36,7 @@ test("主题开关是右上角固定的日月图标按钮", () => {
   const rule = CSS.slice(CSS.indexOf(".theme-toggle {"), CSS.indexOf(".theme-toggle {") + 220);
   assert.ok(/right:/.test(rule), "应固定在右上角");
   assert.ok(/z-index:\s*40/.test(rule), "层级应低于菜单遮罩(55)，不破坏模态");
+  assert.ok(!/border-radius:\s*50%/.test(rule), "外框应沿用 .fab 的圆角方块，不做圆形");
 });
 
 test("index.html 里有内联兜底样式，且出现在外链样式之前", () => {

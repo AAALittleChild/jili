@@ -284,14 +284,14 @@ h1 {
 }
 
 /* 右上角固定主题键：与左上角 ≡ 对称；层级低于菜单遮罩，不破坏模态 */
+/* 外框沿用 .fab（左上角 ≡ 的 12px 圆角方块），刻意不做圆形，两边对称 */
 .theme-toggle {
   right: max(14px, env(safe-area-inset-right));
   left: auto;
   z-index: 40;
-  border-radius: 50%;
 }
 
-.theme-toggle svg { display: none; width: 20px; height: 20px; }
+.theme-toggle svg { display: none; width: 18px; height: 18px; }
 .theme-toggle .icon-sun { color: var(--l3); }
 .theme-toggle .icon-moon { color: var(--accent); }
 .theme-toggle[data-target="light"] .icon-sun { display: block; }
