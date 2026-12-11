@@ -567,7 +567,8 @@ async function runSearch(query, options = {}) {
   state.result = result;
 
   // 记录最近搜索（只在真的搜到东西时记，避免堆积无效查询）
-  if (result.results.length > 0) {
+  // 边打边搜传 skipHistory：否则"身/身份/身份证"会被记成三条
+  if (!options.skipHistory && result.results.length > 0) {
     state.history = addHistory(state.history, query);
     saveHistory(state.history);
     renderHistorySlot();
@@ -1058,7 +1059,12 @@ function boot() {
 
   $("btn-search").addEventListener("click", () => runSearch($("q").value));
   $("q").addEventListener("keydown", (event) => {
-    if (event.key === "Enter") runSearch($("q").value);
+    if (event.key !== "Enter") return;
+    if (liveTimer) {
+      clearTimeout(liveTimer);
+      liveTimer = null;
+    }
+    runSearch($("q").value);
   });
 
   // 边打边搜：索引已按数据集缓存（4000 文件约 3ms），不必等到回车
@@ -1075,7 +1081,7 @@ function boot() {
         render();
         return;
       }
-      runSearch(value);
+      runSearch(value, { skipHistory: true });
     }, 160);
   };
 
