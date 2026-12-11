@@ -1,4 +1,4 @@
-﻿:root {
+:root {
   /* 告诉浏览器：本页是深色主题，表单控件与滚动条按深色渲染 */
   color-scheme: dark;
 
@@ -15,6 +15,11 @@
 }
 
 * { box-sizing: border-box; }
+
+/* hidden 必须压过所有 display 声明：
+   .menu-panel { display: grid } 这类规则会盖掉浏览器默认的 [hidden] { display: none }，
+   导致本该收起的面板常驻页面。 */
+[hidden] { display: none !important; }
 
 html { background: var(--bg); }
 
@@ -94,22 +99,28 @@ h1 {
   top: calc(max(14px, env(safe-area-inset-top)) + 52px);
   left: max(14px, env(safe-area-inset-left));
   z-index: 61;
-  width: min(236px, calc(100vw - 36px));
+  width: min(204px, calc(100vw - 36px));
   display: grid;
-  gap: 6px;
-  padding: 12px;
+  gap: 4px;
+  padding: 8px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 12px;
   background: #161d28;
   box-shadow: 0 18px 50px #000000b3;
 }
 
-.menu-panel button { width: 100%; text-align: left; }
+.menu-panel button {
+  width: 100%;
+  padding: 8px 12px;
+  text-align: left;
+  font-size: 13px;
+  border-radius: 8px;
+}
 
 .menu-title {
-  margin: 0 0 4px;
+  margin: 2px 4px 4px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 10px;
   letter-spacing: 1px;
 }
 
