@@ -97,6 +97,40 @@ test("点菜单里的某项后自动收起", () => {
   assert.equal(menu().hidden, true, "点条目应把菜单收起");
 });
 
+test("点分组标题只展开/收起分组，不关掉整个菜单", () => {
+  menu().hidden = true;
+  button().handlers.click[0]();
+  assert.equal(menu().hidden, false);
+
+  const handler = getById("menu").handlers.click[0];
+  // 分组标题是 <summary>，不是 <button>
+  handler({ target: { closest: (selector) => (selector === "button" ? null : { tagName: "SUMMARY" }) } });
+
+  assert.equal(menu().hidden, false, "点分组标题不该关闭菜单");
+});
+
+test("二级菜单：四个分组各自收着对应的功能", () => {
+  const groups = [...HTML.matchAll(/<details class="menu-group">\s*<summary>([^<]+)<\/summary>([\s\S]*?)<\/details>/g)];
+  assert.equal(groups.length, 4, `应有 4 个分组，实际 ${groups.length}`);
+
+  const labels = groups.map((match) => match[1].trim());
+  assert.deepEqual(labels, ["数据", "内容", "检索", "关于"]);
+
+  const expected = {
+    数据: ["btn-sample", "btn-export"],
+    内容: ["btn-content", "btn-dup"],
+    检索: ["btn-rules", "btn-replay", "btn-ai"],
+    关于: ["btn-help"],
+  };
+
+  for (const [label, ids] of Object.entries(expected)) {
+    const body = groups.find((match) => match[1].trim() === label)[2];
+    for (const id of ids) {
+      assert.ok(body.includes(`id="${id}"`), `${label} 组里应有 ${id}`);
+    }
+  }
+});
+
 test("菜单收纳了全部次级功能", () => {
   for (const id of ["btn-sample", "btn-export", "btn-dup", "btn-content", "btn-rules", "btn-replay", "btn-ai", "btn-help"]) {
     assert.ok(HTML.includes(`id="${id}"`), `菜单里应有 ${id}`);

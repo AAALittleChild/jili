@@ -29,14 +29,38 @@
 
     <nav id="menu" class="menu-panel" aria-label="功能菜单" hidden>
       <p class="menu-title">功能</p>
-      <button id="btn-sample">加载示例</button>
-      <button id="btn-export">导出报告</button>
-      <button id="btn-dup">查重复</button>
-      <button id="btn-content">抽正文</button>
-      <button id="btn-rules" aria-expanded="false" aria-controls="rules">规则</button>
-      <button id="btn-replay" aria-expanded="false" aria-controls="replay">过程</button>
-      <button id="btn-ai" aria-expanded="false" aria-controls="ai">智能解析</button>
-      <button id="btn-help" aria-expanded="false" aria-controls="help">帮助</button>
+
+      <details class="menu-group">
+        <summary>数据</summary>
+        <div class="menu-items">
+          <button id="btn-sample">加载示例</button>
+          <button id="btn-export">导出报告</button>
+        </div>
+      </details>
+
+      <details class="menu-group">
+        <summary>内容</summary>
+        <div class="menu-items">
+          <button id="btn-content">抽正文</button>
+          <button id="btn-dup">查重复</button>
+        </div>
+      </details>
+
+      <details class="menu-group">
+        <summary>检索</summary>
+        <div class="menu-items">
+          <button id="btn-rules" aria-expanded="false" aria-controls="rules">规则</button>
+          <button id="btn-replay" aria-expanded="false" aria-controls="replay">过程</button>
+          <button id="btn-ai" aria-expanded="false" aria-controls="ai">智能解析</button>
+        </div>
+      </details>
+
+      <details class="menu-group">
+        <summary>关于</summary>
+        <div class="menu-items">
+          <button id="btn-help" aria-expanded="false" aria-controls="help">帮助</button>
+        </div>
+      </details>
     </nav>
 
     <header class="top">

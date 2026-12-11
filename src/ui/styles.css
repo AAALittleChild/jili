@@ -1,4 +1,4 @@
-:root {
+﻿:root {
   /* 告诉浏览器：本页是深色主题，表单控件与滚动条按深色渲染 */
   color-scheme: dark;
 
@@ -99,9 +99,11 @@ h1 {
   top: calc(max(14px, env(safe-area-inset-top)) + 52px);
   left: max(14px, env(safe-area-inset-left));
   z-index: 61;
-  width: min(204px, calc(100vw - 36px));
+  width: min(212px, calc(100vw - 36px));
+  max-height: calc(100vh - 96px);
+  overflow-y: auto;
   display: grid;
-  gap: 4px;
+  gap: 2px;
   padding: 8px;
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -111,10 +113,45 @@ h1 {
 
 .menu-panel button {
   width: 100%;
-  padding: 8px 12px;
+  padding: 7px 12px;
   text-align: left;
   font-size: 13px;
   border-radius: 8px;
+}
+
+/* 二级菜单：分组折叠，用原生 details，键盘与触屏都不用额外 JS */
+.menu-group { border-top: 1px solid #1c2532; }
+.menu-group:first-of-type { border-top: 0; }
+
+.menu-group > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 10px;
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+  list-style: none;
+  border-radius: 8px;
+}
+
+.menu-group > summary::-webkit-details-marker { display: none; }
+.menu-group > summary:hover { background: #1b2432; }
+.menu-group > summary::after {
+  content: "▸";
+  color: var(--muted);
+  font-size: 10px;
+  transition: transform 120ms ease;
+}
+.menu-group[open] > summary::after { transform: rotate(90deg); }
+.menu-group[open] > summary { color: var(--accent); }
+
+.menu-items {
+  display: grid;
+  gap: 4px;
+  padding: 2px 0 6px 10px;
+  margin-left: 4px;
+  border-left: 1px solid #24303f;
 }
 
 .menu-title {

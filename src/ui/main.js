@@ -217,7 +217,7 @@ function renderProviderList(query = "") {
 /** 展开/收起按钮的无障碍状态：屏幕阅读器靠它知道面板是开是关 */
 /** 面板打开后把焦点移到第一个可操作元素，键盘用户不必再 Tab 一圈 */
 function focusFirst(panel) {
-  const target = panel?.querySelector?.("input, textarea, button");
+  const target = panel?.querySelector?.("summary, input, textarea, button");
   target?.focus?.();
 }
 
@@ -987,7 +987,10 @@ function boot() {
   };
 
   const closeMenu = () => setMenuVisible(false);
-  const openMenu = () => setMenuVisible(true);
+  const openMenu = () => {
+    setMenuVisible(true);
+    focusFirst($("menu"));
+  };
 
   // 启动时先钉死一次，避免旧缓存里的样式让菜单默认展开
   setMenuVisible(false);
