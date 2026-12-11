@@ -23,5 +23,9 @@ jobs:
       - name: 模块可加载性检查
         run: npm run check
 
+      # 零依赖 lint：语法、外链、var/eval、绝对路径、src 禁 .mjs
+      - name: 静态检查（lint）
+        run: npm run lint
+
       - name: 检索评测（产出 docs/EVALUATION.md 供人工查看）
         run: npm run evaluate

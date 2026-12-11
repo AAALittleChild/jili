@@ -6,6 +6,17 @@ export { normalize, tokenize, expand, parseQuery, suggestCorrection, classifyInt
 export { classify, mapType, TYPE_LABEL, LEVEL_WEIGHT, parseRules, setCustomRules, getCustomRules } from "./rules.js";
 export { locationLabel, isMapped } from "./place.js";
 export { buildAdvice } from "./advice.js";
+export {
+  applyFilters,
+  sortEntries,
+  describeFilters,
+  emptyFilters,
+  hasFilters,
+  filesToCsv,
+  toCsv,
+  SORT_LABELS,
+  LEVEL_ORDER,
+} from "./listView.js";
 export { EVAL_SET_ID, evalCases } from "./evalset.js";
 export { buildIndex, bm25Score } from "./bm25.js";
 export { search, WEIGHTS, buildLexicon } from "./search.js";

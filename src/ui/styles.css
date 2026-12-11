@@ -408,6 +408,7 @@ button.primary {
 /* 面板模式：怎么用 / 规则 / 智能解析 各自是一"页"，打开时把扫描结果区让出来。
    数据都还在，关掉面板立刻恢复——只是不让清单在下面跟着一起往下铺。 */
 body.panel-mode #history,
+body.panel-mode #filters,
 body.panel-mode #assist,
 body.panel-mode .stats,
 body.panel-mode #advice,
@@ -434,6 +435,7 @@ body.panel-mode #duplicates { display: none !important; }
   #evidence { scroll-margin-top: 12px; min-height: 40vh; }
   .lex-row { grid-template-columns: 72px 1fr; }
   .lex-meta { grid-column: 2; font-size: 10px; }
+  #sort { max-width: 108px; }
 }
 
 .pane {
@@ -885,6 +887,66 @@ mark {
   white-space: pre-line;
 }
 
+
+
+/* 筛选条：一排可点的条件，替掉「你得先学会怎么问」 */
+.filter-bar { margin: 0 0 12px; display: grid; gap: 8px; }
+.filter-bar:empty { display: none; }
+
+.filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.filter-label { color: var(--muted); font-size: 12px; min-width: 28px; }
+.filter-sep { width: 1px; height: 16px; background: var(--line); margin: 0 4px; }
+
+.filter-chip b { margin-left: 6px; color: var(--muted); font-weight: 600; font-size: 11px; }
+.filter-chip.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.filter-chip.on b { color: var(--accent); }
+
+/* 证据面板空态：先给画像，再引导点击 */
+.overview-bars { display: grid; gap: 6px; margin: 4px 0 14px; }
+
+.ov-bar {
+  display: grid;
+  grid-template-columns: 34px 1fr 34px;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ov-track { height: 8px; border-radius: 999px; background: var(--track); overflow: hidden; }
+.ov-track i { display: block; height: 100%; border-radius: 999px; background: var(--muted); }
+.ov-bar.lv-l4 .ov-track i { background: var(--l4); }
+.ov-bar.lv-l3 .ov-track i { background: var(--l3); }
+.ov-bar.lv-l2 .ov-track i { background: var(--l2); }
+.ov-bar.lv-l1 .ov-track i { background: var(--l1); }
+.ov-bar b { text-align: right; font-weight: 600; }
+.ov-bar:hover .ov-track { outline: 1px solid var(--accent); }
+
+.overview-facts { display: grid; gap: 10px; margin-bottom: 12px; }
+.overview-facts span { color: var(--muted); font-size: 12px; display: block; margin-bottom: 4px; }
+.ov-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* 对比表 */
+.cmp { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 8px; }
+.cmp th, .cmp td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+.cmp thead th { color: var(--muted); font-weight: 500; }
+.cmp td.up { color: var(--l1); }
+.cmp td.down { color: var(--l4); }
+.cmp-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+
+#sort {
+  padding: 8px 10px;
+  max-width: 132px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 13px;
+}
 
 .timeline-slot:empty { display: none; }
 

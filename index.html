@@ -36,6 +36,7 @@
           <button id="btn-sample">加载示例</button>
           <button id="btn-export">导出报告</button>
           <button id="btn-copy-summary" class="chip">复制摘要</button>
+          <button id="btn-csv" class="chip">导出 CSV</button>
         </div>
       </details>
 
@@ -81,6 +82,13 @@
     <section class="toolbar">
       <input id="q" type="search" placeholder="试试：去年的发票 / 大于100MB的视频 / 工资流水" autocomplete="off" aria-label="搜索文件" />
       <button id="btn-search" class="primary">检索</button>
+      <select id="sort" aria-label="排序方式">
+        <option value="score">按相关度</option>
+        <option value="size">按大小</option>
+        <option value="time">按修改时间</option>
+        <option value="level">按敏感等级</option>
+        <option value="name">按文件名</option>
+      </select>
       <button id="btn-pick">选择文件（多选）</button>
       <button id="btn-pick-dir" hidden>选文件夹…</button>
 
@@ -89,6 +97,8 @@
     </section>
 
     <div id="history"></div>
+
+    <section id="filters" class="filter-bar" aria-label="筛选条件"></section>
 
     <section id="assist" class="assist-slot"></section>
 

@@ -7,6 +7,12 @@ import {
   suggestCorrection,
   buildTimeline,
   buildLexicon,
+  applyFilters,
+  sortEntries,
+  describeFilters,
+  emptyFilters,
+  hasFilters,
+  filesToCsv,
   findDuplicates,
   findSimilar,
   buildAdvice,
@@ -25,9 +31,11 @@ import {
   normalizeHistory,
 } from "../core/index.js";
 import { SAMPLE_FILES } from "../core/sample.js";
-import { classify } from "../core/rules.js";
+import { classify, classifyFile } from "../core/rules.js";
+import { WEIGHTS } from "../core/search.js";
 import {
   renderFileList,
+  escapeHtml,
   renderResultCards,
   renderEvidence,
   computeStats,
@@ -39,6 +47,9 @@ import {
   renderDuplicates,
   renderAdvice,
   renderLexicon,
+  renderFilterBar,
+  renderOverview,
+  renderCompare,
   duplicateHint,
   renderReplay,
   renderProviders,
@@ -68,6 +79,12 @@ const state = {
   timelineYear: null,
   // 体检结论里「只看这几个文件」的筛选集（null 表示不筛）
   adviceFilter: null,
+  // 视图筛选（等级 / 类型 / 位置），只影响呈现，不影响检索打分
+  filters: emptyFilters(),
+  // 排序方式：score / size / time / level / name
+  sort: "score",
+  // 对比槽位：最多两个文件 id
+  compare: [],
   // 是否展开「检索过程」
   showReplay: false,
   // 文件 id → 正文（只在内存里，不落盘、不上传）
@@ -102,8 +119,8 @@ function setNote(message) {
   el.textContent = message;
 }
 
-function renderStats() {
-  const stats = computeStats(state.files);
+function renderStats(stats) {
+  if (!stats) return;
   $("stats").innerHTML = `
     <div class="stat"><b>${stats.total}</b><span>扫描文件</span></div>
     <div class="stat l4"><b>${stats.levels.L4}</b><span>L4 机密</span></div>
@@ -112,20 +129,53 @@ function renderStats() {
     <div class="stat l1"><b>${stats.levels.L1}</b><span>L1 安全</span></div>`;
 }
 
+/**
+ * 视图层流水线：先筛后排。只改「显示哪些、按什么顺序」，不改检索得分。
+ * 清单的默认顺序保持扫描顺序，只有用户主动改排序才动。
+ */
+function viewEntries(entries, { isResult = false } = {}) {
+  const filtered = applyFilters(entries, state.filters);
+  if (state.sort === "score" && !isResult) return filtered;
+  return sortEntries(filtered, state.sort);
+}
+
+function filterNote(before, after) {
+  if (before === after && !hasFilters(state.filters)) return "";
+  const label = describeFilters(state.filters);
+  return `已按${label || "筛选条件"}过滤：显示 ${after} / ${before} 条`;
+}
+
+function currentScope() {
+  if (state.adviceFilter && state.files.length > 0) {
+    return state.files.filter((file) => state.adviceFilter.has(file.id));
+  }
+  return state.files;
+}
+
 function renderPanes() {
   if (state.result) {
     const { results, note } = state.result;
-    $("list").innerHTML = `<h2>检索结果 <small>${results.length} 项</small></h2>${renderResultCards(results, state.activeIndex)}`;
+    const shown = viewEntries(results, { isResult: true });
+    const counter =
+      shown.length === results.length ? `${shown.length} 项` : `${shown.length} / ${results.length} 项`;
+    $("list").innerHTML = `<h2>检索结果 <small>${counter}</small></h2>${
+      shown.length === 0 && hasFilters(state.filters)
+        ? `<p class="empty">筛选后没有剩余结果。<button type="button" class="chip" data-filter-clear="1">清除筛选</button></p>`
+        : renderResultCards(shown, state.activeIndex)
+    }`;
+    const fnote = filterNote(results.length, shown.length);
+    if (fnote) $("list").insertAdjacentHTML("beforeend", `<p class="note inline">${fnote}</p>`);
     if (note) {
       $("list").insertAdjacentHTML("beforeend", `<p class="note inline">${note}</p>`);
     }
   } else {
-    const scope =
-      state.adviceFilter && state.files.length > 0
-        ? state.files.filter((file) => state.adviceFilter.has(file.id))
-        : state.files;
+    const scope = currentScope();
+    const shown = viewEntries(scope);
     const title = state.adviceFilter ? "按体检建议筛选" : "文件清单";
-    $("list").innerHTML = `<h2>${title} <small>${scope.length} 个</small></h2>${renderFileList(scope, state.activeIndex, state.listLimit)}`;
+    const counter = shown.length === scope.length ? `${shown.length} 个` : `${shown.length} / ${scope.length} 个`;
+    $("list").innerHTML = `<h2>${title} <small>${counter}</small></h2>${renderFileList(shown, state.activeIndex, state.listLimit)}`;
+    const fnote = filterNote(scope.length, shown.length);
+    if (fnote) $("list").insertAdjacentHTML("beforeend", `<p class="note inline">${fnote}</p>`);
   }
 
   if (state.selected) {
@@ -135,14 +185,25 @@ function renderPanes() {
       target: state.selected.file,
       items: Array.isArray(similar) ? similar : (similar.items ?? []),
     };
-    $("evidence").innerHTML = renderEvidence(state.selected, similar, {
-      truncated: Boolean(state.truncatedIds?.has?.(state.selected.file.id)) || Boolean(state.selected.file.truncated),
-    });
+    const slot = state.compare.length;
+    const compareBar = `<div class="cmp-actions">
+      <button type="button" class="chip" data-compare="${escapeHtml(state.selected.file.id)}">加入对比（${slot}/2）</button>
+      ${slot > 0 ? `<button type="button" class="chip" data-compare-clear="1">清空对比</button>` : ""}
+    </div>`;
+    $("evidence").innerHTML =
+      renderEvidence(state.selected, similar, {
+        truncated: Boolean(state.truncatedIds?.has?.(state.selected.file.id)) || Boolean(state.selected.file.truncated),
+      }) + compareBar;
     // 窄屏：列表与证据是竖着排的，点了文件却看不到证据——主动滚过去
     const narrow = globalThis.matchMedia?.("(max-width: 700px)")?.matches;
     if (narrow) $("evidence")?.scrollIntoView?.({ block: "start", behavior: "smooth" });
   } else {
-    $("evidence").innerHTML = `<h2>判定证据</h2><p class="empty">点左边任意一条，查看它的等级依据与得分构成。</p>`;
+    // 对比填满两个槽位时，证据面板优先展示对比；否则显示这批文件的画像
+    $("evidence").innerHTML =
+      state.compare.length === 2
+        ? `${renderCompare(state.compare[0].entry, state.compare[1].entry, WEIGHTS)}
+           <div class="cmp-actions"><button type="button" class="chip" data-compare-clear="1">清空对比</button></div>`
+        : renderOverview(state.files, computeStats(state.files));
   }
 }
 
@@ -152,36 +213,57 @@ function renderPanes() {
  */
 let derivedCache = null;
 
+/**
+ * 筛选条计数：只跟文件集有关，跟着 derived 一起缓存。
+ * 大目录下每次输入都重算分类，会把「边打边搜」拖成幻灯片。
+ */
+function countForFilters(files) {
+  const levels = { L4: 0, L3: 0, L2: 0, L1: 0 };
+  const types = new Map();
+  const locations = new Map();
+  for (const file of files) {
+    const meta = classifyFile(file);
+    levels[meta.level] = (levels[meta.level] ?? 0) + 1;
+    types.set(file.type, (types.get(file.type) ?? 0) + 1);
+    const place = file.locationLabel || file.location || "未标注";
+    locations.set(place, (locations.get(place) ?? 0) + 1);
+  }
+  return { levels, types, locations };
+}
+
 function derived() {
   if (!derivedCache || derivedCache.filesRef !== state.files) {
     derivedCache = {
       filesRef: state.files,
+      stats: computeStats(state.files),
       timeline: buildTimeline(state.files),
       advice: state.files.length > 0 ? buildAdvice(state.files) : null,
       lexicon: state.files.length > 0 ? buildLexicon(state.files) : null,
+      filterCounts: countForFilters(state.files),
     };
   }
   return derivedCache;
 }
 
 function render() {
-  renderStats();
+  const view = derived();
+  renderStats(view.stats);
   renderPanes();
+  const filterSlot = $("filters");
+  if (filterSlot) filterSlot.innerHTML = renderFilterBar(state.files, state.filters, view.filterCounts);
   const adviceSlot = $("advice");
   if (adviceSlot) {
-    const view = derived();
     state.advice = view.advice;
     adviceSlot.innerHTML = view.advice ? renderAdvice(view.advice, state.adviceFilter) : "";
   }
   const lexiconSlot = $("lexicon-body");
   if (lexiconSlot) {
-    const view = derived();
     state.lexicon = view.lexicon;
     lexiconSlot.innerHTML = view.lexicon ? renderLexicon(view.lexicon) : "";
   }
   const timelineSlot = $("timeline");
   if (timelineSlot) {
-    const timeline = derived().timeline;
+    const timeline = view.timeline;
     state.timeline = timeline;
     const years = Array.isArray(timeline.years) ? timeline.years : [];
     const fallback = years.length > 0 ? years[years.length - 1].year : null;
@@ -322,6 +404,30 @@ function renderProviderList(query = "") {
   const box = $("ai-providers");
   if (!box) return;
   box.innerHTML = renderProviders(filterProviders(query), state.aiProvider ?? "");
+}
+
+/**
+ * 焦点陷阱：菜单是带遮罩的模态面板，Tab 必须留在里面。
+ * 只在真的能从外面拿到焦点时才拦——菜单里没有可聚焦元素就直接放行。
+ */
+function trapTabKey(container, event) {
+  if (event.key !== "Tab") return;
+  const items = [...(container.querySelectorAll?.("summary, button, input, select, textarea, a[href]") ?? [])].filter(
+    (element) => !element.disabled && !element.hidden,
+  );
+  if (items.length === 0) return;
+  const first = items[0];
+  const last = items[items.length - 1];
+  const active = document.activeElement;
+  if (event.shiftKey && (active === first || !container.contains?.(active))) {
+    event.preventDefault?.();
+    last.focus?.();
+    return;
+  }
+  if (!event.shiftKey && (active === last || !container.contains?.(active))) {
+    event.preventDefault?.();
+    first.focus?.();
+  }
 }
 
 /** 展开/收起按钮的无障碍状态：屏幕阅读器靠它知道面板是开是关 */
@@ -592,9 +698,16 @@ async function restore() {
 }
 
 /** 当前列表里能键盘选中的条目（结果卡或文件行） */
+/**
+ * 键盘当前能看到的条目 —— 必须和 renderPanes 用同一条流水线（筛选 + 排序），
+ * 否则筛选之后按方向键会选中看不见的那一条。
+ */
 function visibleItems() {
-  if (state.result) return state.result.results.map((entry) => ({ file: entry.file, entry }));
-  return state.files.map((file) => ({ file, entry: null }));
+  if (state.result) {
+    return viewEntries(state.result.results, { isResult: true }).map((entry) => ({ file: entry.file, entry }));
+  }
+  const shown = viewEntries(currentScope()).slice(0, state.listLimit);
+  return shown.map((file) => ({ file, entry: null }));
 }
 
 /** 把当前选中项展开到右侧证据面板 */
@@ -727,6 +840,54 @@ function clearRules() {
   render();
 }
 
+
+/**
+ * 正文抽取 Worker：非 PDF 的解析放到后台线程。
+ * Worker 不可用、报错或超时都返回 null，调用方回退到主线程解析——
+ * 宁可慢，也不能因为一个线程问题让「抽正文」整体失效。
+ */
+const WORKER_TIMEOUT = 8000;
+let extractWorker;
+let extractSeq = 0;
+
+function ensureExtractWorker() {
+  if (extractWorker !== undefined) return extractWorker;
+  if (typeof Worker === "undefined") {
+    extractWorker = null;
+    return null;
+  }
+  try {
+    extractWorker = new Worker(new URL("./extractWorker.js", import.meta.url), { type: "module" });
+    extractWorker.addEventListener("error", () => {
+      extractWorker = null;
+    });
+  } catch {
+    extractWorker = null;
+  }
+  return extractWorker;
+}
+
+function extractInWorker(worker, bytes, name) {
+  return new Promise((resolve) => {
+    const id = ++extractSeq;
+    let settled = false;
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      worker.removeEventListener?.("message", onMessage);
+      resolve(value);
+    };
+    const onMessage = (event) => {
+      if (event?.data?.id !== id) return;
+      finish(event.data?.result ?? null);
+    };
+    worker.addEventListener("message", onMessage);
+    setTimeout(() => finish(null), WORKER_TIMEOUT);
+    // 不转移所有权：超时后主线程还要自己解析
+    worker.postMessage({ id, name, bytes });
+  });
+}
+
 const MAX_CONTENT_FILES = 1500;
 const CONTENT_BATCH = 200;
 const MAX_CONTENT_BYTES = 8 * 1024 * 1024;
@@ -785,11 +946,19 @@ async function runContentIndex() {
 
       try {
         const bytes = new Uint8Array(await blob.arrayBuffer());
-        const result = await extractTextFromBytes(bytes, file.name, {
-          inflateRaw: inflateRawBrowser,
-          // PDF 解析器按需加载：没有 PDF 就不会下载这 1.8MB
-          pdfExtract: extractPdfFromBrowser,
-        });
+        const isPdf = /\.pdf$/i.test(file.name);
+        let result = null;
+        if (!isPdf) {
+          const worker = ensureExtractWorker();
+          if (worker) result = await extractInWorker(worker, bytes, file.name);
+        }
+        if (!result) {
+          result = await extractTextFromBytes(bytes, file.name, {
+            inflateRaw: inflateRawBrowser,
+            // PDF 解析器按需加载：没有 PDF 就不会下载这 1.8MB
+            pdfExtract: extractPdfFromBrowser,
+          });
+        }
         if (result.kind === "text" || result.kind === "ooxml" || result.kind === "pdf" || result.kind === "doc") {
           contents.set(file.id, result.text);
           ok += 1;
@@ -892,6 +1061,42 @@ function boot() {
     if (event.key === "Enter") runSearch($("q").value);
   });
 
+  // 边打边搜：索引已按数据集缓存（4000 文件约 3ms），不必等到回车
+  // 中文输入法拼字期间不触发（isComposing），否则会把拼音当查询
+  let liveTimer = null;
+  const scheduleLiveSearch = (value) => {
+    if (liveTimer) clearTimeout(liveTimer);
+    liveTimer = setTimeout(() => {
+      liveTimer = null;
+      if (value.trim().length === 0) {
+        state.result = null;
+        state.query = "";
+        renderAssist();
+        render();
+        return;
+      }
+      runSearch(value);
+    }, 160);
+  };
+
+  $("q").addEventListener("input", (event) => {
+    if (event.isComposing) return;
+    scheduleLiveSearch(String(event.target?.value ?? ""));
+  });
+  $("q").addEventListener("compositionend", (event) => {
+    scheduleLiveSearch(String(event.target?.value ?? ""));
+  });
+
+  const sortSelect = $("sort");
+  if (sortSelect) {
+    sortSelect.value = state.sort;
+    sortSelect.addEventListener("change", (event) => {
+      state.sort = String(event.target?.value ?? "score");
+      state.activeIndex = -1;
+      renderPanes();
+    });
+  }
+
   $("btn-sample").addEventListener("click", () => {
     state.files = SAMPLE_FILES;
     state.source = "示例数据";
@@ -981,6 +1186,22 @@ function boot() {
     });
   }
 
+  $("btn-csv").addEventListener("click", () => {
+    // 导出「当前屏幕上这一份」：筛选与排序都已生效，和看到的一致
+    const isResult = Boolean(state.result);
+    const entries = isResult ? viewEntries(state.result.results, { isResult: true }) : viewEntries(currentScope());
+    const csv = filesToCsv(entries, { withScore: isResult, metaOf: classifyFile });
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+    link.href = url;
+    link.download = `迹理-${isResult ? "检索结果" : "文件清单"}-${stamp}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    setNote(`已导出 ${entries.length} 行 CSV（含筛选与排序结果，Excel 可直接打开）。`);
+  });
+
   $("btn-copy-summary").addEventListener("click", async () => {
     const text = buildSummaryText();
     try {
@@ -1043,6 +1264,51 @@ function boot() {
       const word = correct.getAttribute("data-correct");
       $("q").value = word;
       runSearch(word);
+      return;
+    }
+
+    // 筛选芯片：点了就是加/减一个呈现条件，不改检索打分
+    const filterChip = event.target.closest("[data-filter]");
+    if (filterChip) {
+      const kind = filterChip.getAttribute("data-filter");
+      const value = filterChip.getAttribute("data-value") ?? "";
+      const bucket = kind === "level" ? state.filters.levels : kind === "type" ? state.filters.types : kind === "location" ? state.filters.locations : null;
+      if (bucket) {
+        if (bucket.has(value)) bucket.delete(value);
+        else bucket.add(value);
+        state.activeIndex = -1;
+        render();
+      }
+      return;
+    }
+
+    if (event.target.closest("[data-filter-clear]")) {
+      state.filters = emptyFilters();
+      state.activeIndex = -1;
+      render();
+      return;
+    }
+
+    // 对比槽位：最多两个，满了就顶掉最早的
+    const compareBtn = event.target.closest("[data-compare]");
+    if (compareBtn) {
+      const id = compareBtn.getAttribute("data-compare");
+      const entry =
+        state.result?.results.find((item) => item.file.id === id) ??
+        (state.selected?.file?.id === id ? state.selected : null) ??
+        (state.files.find((file) => file.id === id) ? toEntry(state.files.find((file) => file.id === id)) : null);
+      if (entry && !state.compare.some((item) => item.entry.file.id === id)) {
+        state.compare = [...state.compare, { entry }].slice(-2);
+        setNote(`对比槽位 ${state.compare.length}/2。${state.compare.length === 2 ? "已在右侧显示对比。" : "再选一条即可对比。"}`);
+        renderPanes();
+      }
+      return;
+    }
+
+    if (event.target.closest("[data-compare-clear]")) {
+      state.compare = [];
+      setNote("");
+      renderPanes();
       return;
     }
 
@@ -1176,7 +1442,29 @@ function boot() {
     }
     setExpanded("btn-menu", visible);
     $("btn-menu").setAttribute?.("aria-label", visible ? "关闭功能菜单" : "打开功能菜单");
+    if (visible) focusFirst(menu);
   };
+
+  const menuPanel = $("menu");
+  menuPanel?.addEventListener?.("keydown", (event) => trapTabKey(menuPanel, event));
+
+  // 滚到底自动续一页：保留「加载更多」按钮，键盘用户仍可显式点
+  globalThis.addEventListener?.(
+    "scroll",
+    () => {
+      if (state.result) return;
+      const scope = currentScope();
+      if (state.listLimit >= scope.length) return;
+      const viewport = Number(globalThis.innerHeight ?? 0);
+      const scrolled = Number(globalThis.scrollY ?? 0);
+      const height = Number(document.body?.scrollHeight ?? 0);
+      if (!viewport || !height) return;
+      if (viewport + scrolled < height - 400) return;
+      state.listLimit += 200;
+      renderPanes();
+    },
+    { passive: true },
+  );
 
   const closeMenu = () => setMenuVisible(false);
   const openMenu = () => {

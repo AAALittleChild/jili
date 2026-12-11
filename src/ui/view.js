@@ -607,6 +607,164 @@ export function renderLexicon(lexicon) {
 }
 
 /**
+ * 筛选条：把「只能靠查询词命中」的能力变成可点的入口。
+ * 计数一律基于当前文件集，不受已选条件影响——否则点完一个就看不到别的有多少。
+ * @param {object[]} files
+ * @param {{levels:Set<string>, types:Set<string>, locations:Set<string>}} filters
+ * @param {{levels:object, types:Map, locations:Map}} [counts] 预计算的计数（大目录下避免每次重算）
+ * @returns {string}
+ */
+export function renderFilterBar(files, filters, counts) {
+  const list = Array.isArray(files) ? files : [];
+  if (list.length === 0) return "";
+
+  const levels = { L4: 0, L3: 0, L2: 0, L1: 0 };
+  const types = new Map();
+  const locations = new Map();
+  if (counts) {
+    Object.assign(levels, counts.levels);
+    for (const [key, value] of counts.types) types.set(key, value);
+    for (const [key, value] of counts.locations) locations.set(key, value);
+  } else {
+    for (const file of list) {
+      const meta = classifyFile(file);
+      levels[meta.level] = (levels[meta.level] ?? 0) + 1;
+      types.set(file.type, (types.get(file.type) ?? 0) + 1);
+      const place = file.locationLabel || file.location || "未标注";
+      locations.set(place, (locations.get(place) ?? 0) + 1);
+    }
+  }
+
+  const chip = (kind, value, text, count, active) =>
+    `<button type="button" class="chip filter-chip${active ? " on" : ""}" data-filter="${kind}" data-value="${escapeHtml(value)}" aria-pressed="${active ? "true" : "false"}">${escapeHtml(text)}<b>${count}</b></button>`;
+
+  const levelChips = ["L4", "L3", "L2", "L1"]
+    .filter((level) => levels[level] > 0)
+    .map((level) => chip("level", level, level, levels[level], filters?.levels?.has(level)))
+    .join("");
+
+  const typeChips = [...types.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 6)
+    .map(([type, count]) => chip("type", type, TYPE_LABEL[type] ?? type, count, filters?.types?.has(type)))
+    .join("");
+
+  const placeChips = [...locations.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([place, count]) => chip("location", place, place, count, filters?.locations?.has(place)))
+    .join("");
+
+  const active = filters && (filters.levels.size + filters.types.size + filters.locations.size) > 0;
+  const clear = active ? `<button type="button" class="chip filter-clear" data-filter-clear="1">清除筛选</button>` : "";
+
+  return `<div class="filter-row"><span class="filter-label">等级</span>${levelChips}</div>
+    <div class="filter-row"><span class="filter-label">类型</span>${typeChips}${placeChips ? `<span class="filter-sep"></span>${placeChips}` : ""}</div>
+    ${clear ? `<div class="filter-row">${clear}</div>` : ""}`;
+}
+
+/**
+ * 证据面板的空态：不摆一句「点左边看看」，而是先把这批文件的画像说清楚。
+ * 每一项都可点，点了等于加筛选——省掉「你要先学会怎么问」这一步。
+ * @param {object[]} files
+ * @param {{levels:object, total:number}|null} stats
+ * @returns {string}
+ */
+export function renderOverview(files, stats) {
+  const list = Array.isArray(files) ? files : [];
+  if (list.length === 0) {
+    return `<p class="empty">还没有文件。加载示例数据，或选择一个本地目录。</p>`;
+  }
+
+  const summary = stats ?? computeStats(list);
+  const total = summary.total || 1;
+  const bars = ["L4", "L3", "L2", "L1"]
+    .map((level) => {
+      const count = summary.levels?.[level] ?? 0;
+      const width = Math.round((count / total) * 100);
+      return `<button type="button" class="ov-bar lv-${level.toLowerCase()}" data-filter="level" data-value="${level}" title="只看 ${level} 的文件">
+        <span>${level}</span>
+        <span class="ov-track"><i style="width:${width}%"></i></span>
+        <b>${count}</b>
+      </button>`;
+    })
+    .join("");
+
+  const typeCount = new Map();
+  for (const file of list) typeCount.set(file.type, (typeCount.get(file.type) ?? 0) + 1);
+  const topTypes = [...typeCount.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(
+      ([type, count]) =>
+        `<button type="button" class="chip" data-filter="type" data-value="${escapeHtml(type)}">${escapeHtml(TYPE_LABEL[type] ?? type)}<b>${count}</b></button>`,
+    )
+    .join("");
+
+  const sizes = list.map((file) => Number(file.sizeKB) || 0).sort((a, b) => a - b);
+  const median = sizes.length > 0 ? sizes[Math.floor(sizes.length / 2)] : 0;
+  const newest = list.reduce((max, file) => {
+    if (!max) return file;
+    return String(file.modifiedAt ?? "") > String(max.modifiedAt ?? "") ? file : max;
+  }, null);
+
+  return `<h4>这批文件的画像 <small>共 ${summary.total} 个</small></h4>
+    <div class="overview-bars">${bars}</div>
+    <div class="overview-facts">
+      <div><span>类型前三</span><div class="ov-chips">${topTypes}</div></div>
+      <div><span>中位大小</span><b>${sizeText(median)}</b></div>
+      <div><span>最近修改</span><b>${escapeHtml(newest?.modifiedAt ?? "—")}</b></div>
+    </div>
+    <p class="assist-hint">点左边任意一条，看它的判定依据；点上面任一项，等于按这个条件筛选。</p>`;
+}
+
+/**
+ * 两个文件的对比：只看「差在哪」，不重新打分。
+ * 差值按融合权重算，这样"为什么 A 在前面"能落到具体一项上。
+ * @param {object} a 结果条目
+ * @param {object} b 结果条目
+ * @param {{lexical:number, rule:number, attr:number}} weights
+ * @returns {string}
+ */
+export function renderCompare(a, b, weights = { lexical: 0.65, rule: 0.25, attr: 0.1 }) {
+  if (!a?.file || !b?.file) return `<p class="empty">勾两条结果来对比。</p>`;
+
+  const row = (label, left, right) => `<tr><th>${escapeHtml(label)}</th><td>${left}</td><td>${right}</td></tr>`;
+  const pct = (value) => (Number(value) || 0).toFixed(2);
+
+  const parts = ["lexical", "rule", "attr"];
+  const partLabels = { lexical: "词法", rule: "规则", attr: "属性" };
+  const deltaRows = parts
+    .map((key) => {
+      const left = Number(a.parts?.[key] ?? 0);
+      const right = Number(b.parts?.[key] ?? 0);
+      const diff = (left - right) * (weights[key] ?? 0);
+      const sign = diff > 0 ? "+" : "";
+      const cls = diff > 0 ? "up" : diff < 0 ? "down" : "";
+      return `<tr><th>${partLabels[key]} × ${weights[key]}</th><td>${pct(left)}</td><td>${pct(right)}</td><td class="${cls}">${sign}${diff.toFixed(3)}</td></tr>`;
+    })
+    .join("");
+
+  const metaA = a.meta ?? classifyFile(a.file);
+  const metaB = b.meta ?? classifyFile(b.file);
+  const gap = Number(a.score ?? 0) - Number(b.score ?? 0);
+
+  return `<h4>对比 <small>${escapeHtml(a.file.name)} vs ${escapeHtml(b.file.name)}</small></h4>
+    <table class="cmp">
+      <thead><tr><th>项</th><th>左</th><th>右</th><th>差</th></tr></thead>
+      <tbody>
+        ${row("等级", escapeHtml(metaA.level), escapeHtml(metaB.level))}
+        ${row("命中词", escapeHtml((a.matchedTokens ?? []).join("、") || "—"), escapeHtml((b.matchedTokens ?? []).join("、") || "—"))}
+        ${row("大小", escapeHtml(sizeText(a.file.sizeKB)), escapeHtml(sizeText(b.file.sizeKB)))}
+        ${row("修改时间", escapeHtml(a.file.modifiedAt ?? ""), escapeHtml(b.file.modifiedAt ?? ""))}
+        ${deltaRows}
+        ${row("总分", pct(a.score), pct(b.score))}
+      </tbody>
+    </table>
+    <p class="assist-hint">左比右高 ${gap.toFixed(3)} 分；差值只按权重折算已有分项，不额外算新指标。</p>`;
+}
+
+/**
  * 时间轴：顶部是年份选择栏，下面固定 12 个月槽位。
  *
  * 设计取舍：

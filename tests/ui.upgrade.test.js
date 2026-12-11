@@ -24,7 +24,26 @@ import {
   EVAL_SET_ID,
 } from "../src/core/index.js";
 import { SAMPLE_FILES } from "../src/core/sample.js";
-import { renderFileList, renderEvidence, renderAdvice, renderLexicon, renderIntent } from "../src/ui/view.js";
+import { classifyFile } from "../src/core/rules.js";
+import {
+  renderFileList,
+  renderEvidence,
+  renderAdvice,
+  renderLexicon,
+  renderIntent,
+  renderFilterBar,
+  renderOverview,
+  renderCompare,
+} from "../src/ui/view.js";
+import {
+  applyFilters,
+  sortEntries,
+  describeFilters,
+  emptyFilters,
+  hasFilters,
+  filesToCsv,
+  toCsv,
+} from "../src/core/listView.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -202,6 +221,103 @@ test("快照：可复跑、指纹自洽、指标与评测一致", () => {
   } finally {
     rmSync(outDir, { recursive: true, force: true });
   }
+});
+
+// ---------------------------------------------------------------- 筛排导
+
+test("筛选：任一维度为空即不筛，多维度取交集", () => {
+  const filters = emptyFilters();
+  assert.equal(hasFilters(filters), false);
+  assert.equal(applyFilters(SAMPLE_FILES, filters).length, SAMPLE_FILES.length);
+
+  filters.levels.add("L4");
+  const l4 = applyFilters(SAMPLE_FILES, filters);
+  assert.ok(l4.length > 0 && l4.length < SAMPLE_FILES.length);
+  assert.ok(l4.every((file) => classifyFile(file).level === "L4"));
+
+  filters.types.add("pdf");
+  const both = applyFilters(SAMPLE_FILES, filters);
+  assert.ok(both.length <= l4.length, "两个条件是交集，不该变多");
+  assert.ok(both.every((file) => file.type === "pdf"));
+});
+
+test("筛选说明：说清是按什么条件筛的", () => {
+  const filters = emptyFilters();
+  filters.levels.add("L4");
+  filters.types.add("pdf");
+  assert.ok(describeFilters(filters).includes("L4"));
+  assert.ok(describeFilters(filters).includes("pdf"));
+  assert.equal(describeFilters(emptyFilters()), "");
+});
+
+test("排序：大小降序、时间降序、等级优先，且不改入参", () => {
+  const original = SAMPLE_FILES.map((file) => ({ ...file }));
+  const sizes = sortEntries(original, "size").map((file) => file.sizeKB);
+  assert.deepEqual(sizes, [...sizes].sort((a, b) => b - a));
+
+  const times = sortEntries(original, "time").map((file) => file.modifiedAt);
+  assert.deepEqual(times, [...times].sort().reverse());
+
+  const levels = sortEntries(original, "level").map((file) => classifyFile(file).level);
+  const order = { L4: 4, L3: 3, L2: 2, L1: 1 };
+  for (let i = 1; i < levels.length; i += 1) {
+    assert.ok(order[levels[i - 1]] >= order[levels[i]], "等级应高到低");
+  }
+  assert.deepEqual(original.map((file) => file.name), SAMPLE_FILES.map((file) => file.name), "入参不该被改");
+});
+
+test("CSV：带 BOM、转义逗号与引号", () => {
+  const csv = toCsv({ header: ["a", "b"], rows: [["含,逗号", '带"引号']] });
+  assert.ok(csv.startsWith("\uFEFF"), "Excel 直开需要 BOM");
+  assert.ok(csv.includes('"含,逗号"'));
+  assert.ok(csv.includes('"带""引号"'));
+});
+
+test("CSV：清单与结果两套表头，结果才带得分", () => {
+  const plain = filesToCsv(SAMPLE_FILES.slice(0, 2));
+  assert.ok(plain.includes("文件名"));
+  assert.ok(!plain.includes("融合得分"), "清单不该出现得分列");
+
+  const entries = search(SAMPLE_FILES, "身份证").results;
+  const scored = filesToCsv(entries, { withScore: true });
+  assert.ok(scored.includes("融合得分"));
+  assert.ok(scored.includes("命中词"));
+});
+
+test("筛选条：计数基于全量，选中态用 aria-pressed 表达", () => {
+  const filters = emptyFilters();
+  filters.levels.add("L4");
+  const html = renderFilterBar(SAMPLE_FILES, filters);
+  assert.ok(html.includes('aria-pressed="true"'), "已选条件应标为按下");
+  assert.ok(html.includes("清除筛选"));
+  const l4Count = SAMPLE_FILES.filter((file) => classifyFile(file).level === "L4").length;
+  assert.ok(html.includes(`>L4<b>${l4Count}</b>`), "计数应是全量计数，不随筛选变化");
+});
+
+test("画像：空态给分布与事实，不再是空白", () => {
+  const html = renderOverview(SAMPLE_FILES, null);
+  assert.ok(html.includes("画像"));
+  assert.ok(html.includes("最近修改"));
+  assert.ok(html.includes("中位大小"));
+  assert.ok(renderOverview([], null).includes("还没有文件"));
+});
+
+test("对比：给出分项差值，且只折算已有分项", () => {
+  const results = search(SAMPLE_FILES, "发票").results;
+  assert.ok(results.length >= 2, "样例查询应至少两条结果");
+  const html = renderCompare(results[0], results[1]);
+  assert.ok(html.includes("对比"));
+  assert.ok(html.includes("词法"));
+  assert.ok(html.includes("总分"));
+  assert.ok(html.includes("不额外算新指标"), "必须说明没有引入新指标");
+  assert.ok(renderCompare(null, null).includes("勾两条结果"));
+});
+
+// ---------------------------------------------------------------- Worker
+
+test("抽取 Worker：在 Node 里 import 不炸（没有 self 也要能加载）", async () => {
+  const mod = await import("../src/ui/extractWorker.js");
+  assert.ok(mod, "模块应能加载");
 });
 
 // ---------------------------------------------------------------- 主题
