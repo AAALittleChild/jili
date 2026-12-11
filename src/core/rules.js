@@ -45,6 +45,7 @@ const EXT_TYPE = {
 
 /**
  * 判定敏感等级、命中规则与语义标签。
+ * 自定义规则优先于内建规则：用户自己说了算。
  * @param {string} name
  * @param {string} [path]
  * @returns {{level:"L1"|"L2"|"L3"|"L4", rule:string|null, tags:string[]}}
@@ -52,6 +53,13 @@ const EXT_TYPE = {
 export function classify(name, path = "") {
   const text = normalize(`${name} ${path}`);
   const tags = TAG_RULES.filter((t) => t.re.test(text)).map((t) => t.tag);
+
+  for (const rule of customRules) {
+    const hit = rule.words.find((word) => word && text.includes(normalize(word)));
+    if (hit) {
+      return { level: rule.level, rule: `自定义：${hit}`, tags };
+    }
+  }
 
   for (const rule of LEVEL_RULES) {
     if (rule.re.test(text)) {
@@ -65,6 +73,69 @@ export function classify(name, path = "") {
     }
   }
   return { level: "L1", rule: null, tags };
+}
+
+/* --------------------------------------------------------------------------
+ * 自定义规则
+ * 格式：每行「等级 关键词,关键词」，# 开头是注释。
+ * ------------------------------------------------------------------------ */
+
+let customRules = [];
+
+/**
+ * 解析用户写的规则文本。
+ * @param {string} text
+ * @returns {{rules:{level:string, words:string[]}[], errors:string[]}}
+ */
+export function parseRules(text) {
+  const rules = [];
+  const errors = [];
+  const lines = String(text ?? "").split(/\r?\n/);
+
+  lines.forEach((raw, index) => {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) return;
+
+    const match = line.match(/^(L[1-4])\s*[:：]?\s*(.+)$/i);
+    if (!match) {
+      errors.push(`第 ${index + 1} 行：等级应为 L1–L4，原文「${line}」`);
+      return;
+    }
+
+    const words = match[2]
+      .split(/[,，、\s]+/)
+      .map((word) => word.trim())
+      .filter(Boolean);
+
+    if (words.length === 0) {
+      errors.push(`第 ${index + 1} 行：没有写关键词`);
+      return;
+    }
+
+    rules.push({ level: match[1].toUpperCase(), words });
+  });
+
+  return { rules, errors };
+}
+
+/** 设置当前生效的自定义规则（只接受合法结构，防止脏数据进来） */
+export function setCustomRules(rules) {
+  customRules = Array.isArray(rules)
+    ? rules
+        .filter(
+          (rule) =>
+            rule &&
+            /^L[1-4]$/.test(String(rule.level)) &&
+            Array.isArray(rule.words) &&
+            rule.words.length > 0,
+        )
+        .map((rule) => ({ level: rule.level, words: rule.words.map(String) }))
+    : [];
+}
+
+/** 当前生效的自定义规则 */
+export function getCustomRules() {
+  return customRules;
 }
 
 /**

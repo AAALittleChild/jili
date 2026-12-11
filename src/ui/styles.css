@@ -299,7 +299,59 @@ code {
   opacity: .85;
 }
 
-/* 时间分布：按年分组的月度柱状图 */
+/* 自定义规则面板 */
+.rules-slot[hidden] { display: none; }
+
+.rules-slot {
+  margin: 0 0 14px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+.rules-slot h2 {
+  margin: 0 0 10px;
+  font-size: 14px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.rules-slot h2 small { display: block; margin-top: 4px; color: var(--line); font-weight: 400; }
+
+#rules-text {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #0f1620;
+  color: var(--text);
+  font: 13px/1.7 ui-monospace, Consolas, monospace;
+  resize: vertical;
+}
+
+.rules-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+
+.rules-hint { color: var(--muted); font-size: 11px; }
+
+.rules-errors {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--l4);
+  background: #2a1419;
+  color: #ffb3c0;
+  font-size: 12px;
+  border-radius: 4px;
+  white-space: pre-line;
+}
+
+
 .timeline-slot:empty { display: none; }
 
 .timeline {

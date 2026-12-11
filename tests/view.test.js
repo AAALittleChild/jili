@@ -18,7 +18,7 @@ import {
   duplicateHint,
 } from "../src/ui/view.js";
 import { SAMPLE_FILES } from "./fixtures.js";
-import { search, buildTimeline } from "../src/core/index.js";
+import { search, buildTimeline, parseRules, setCustomRules, classify } from "../src/core/index.js";
 
 let pass = 0;
 const failures = [];
@@ -359,6 +359,38 @@ test("renderFileList: 不传上限时也有默认保护", () => {
   }));
   const html = renderFileList(many);
   assert.ok((html.match(/class="file-row/g) ?? []).length <= 200, "默认应限制渲染行数");
+});
+
+// ---------------------------------------------------------------- 自定义规则
+test("parseRules: 解析「等级 关键词」格式的规则", () => {
+  const { rules, errors } = parseRules("L4 门禁卡, 工牌\nL3: 报销单 住宿");
+  assert.equal(errors.length, 0, `不应有错误：${JSON.stringify(errors)}`);
+  assert.equal(rules.length, 2);
+  assert.deepEqual(rules[0].level, "L4");
+  assert.deepEqual(rules[0].words, ["门禁卡", "工牌"]);
+  assert.deepEqual(rules[1].words, ["报销单", "住宿"]);
+});
+
+test("parseRules: 空行与注释被忽略，非法等级报错", () => {
+  const { rules, errors } = parseRules("\n# 这是一行注释\nL9 乱写\nL2 截图\n");
+  assert.equal(rules.length, 1, "只应保留合法的一条");
+  assert.equal(rules[0].level, "L2");
+  assert.equal(errors.length, 1, "非法等级应报错");
+  assert.ok(errors[0].includes("L9"), `错误信息应指出问题行，实际 ${errors[0]}`);
+});
+
+test("classify: 自定义规则优先于内建规则", () => {
+  setCustomRules([{ level: "L4", words: ["门禁卡"] }]);
+  try {
+    const hit = classify("门禁卡_补办单.pdf", "/Docs/门禁卡_补办单.pdf");
+    assert.equal(hit.level, "L4", "自定义规则应生效");
+    assert.ok(String(hit.rule).includes("自定义"), `规则名应标明来源，实际 ${hit.rule}`);
+
+    const normal = classify("项目周报_W27.pdf", "/Docs/周报.pdf");
+    assert.equal(normal.level, "L2", "没有命中自定义规则时仍走内建规则");
+  } finally {
+    setCustomRules([]);
+  }
 });
 
 console.log(`\n${pass} passed, ${failures.length} failed`);

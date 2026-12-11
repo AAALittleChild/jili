@@ -2,7 +2,7 @@
  * 界面装配：只负责「读事件 → 调内核 → 用 view 渲染」。
  * 没有框架，没有构建步骤，浏览器直接跑 ES 模块。
  */
-import { search, suggestCorrection, buildTimeline, findDuplicates, findSimilar } from "../core/index.js";
+import { search, suggestCorrection, buildTimeline, findDuplicates, findSimilar, parseRules, setCustomRules } from "../core/index.js";
 import { SAMPLE_FILES } from "../core/sample.js";
 import { classify } from "../core/rules.js";
 import {
@@ -251,7 +251,82 @@ function selectActive() {
   renderPanes();
 }
 
+const RULES_KEY = "jiili-rules";
+
+function readStoredRules() {
+  try {
+    if (typeof localStorage === "undefined") return "";
+    return localStorage.getItem(RULES_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function writeStoredRules(text) {
+  try {
+    if (typeof localStorage === "undefined") return;
+    if (text) localStorage.setItem(RULES_KEY, text);
+    else localStorage.removeItem(RULES_KEY);
+  } catch {
+    /* 存储不可用时忽略：规则只在本次会话生效 */
+  }
+}
+
+function showRuleErrors(errors) {
+  const box = $("rules-errors");
+  if (!box) return;
+  if (!errors || errors.length === 0) {
+    box.hidden = true;
+    box.textContent = "";
+    return;
+  }
+  box.hidden = false;
+  box.textContent = errors.join("\n");
+}
+
+function toggleRulesPanel() {
+  const panel = $("rules");
+  if (!panel) return;
+  panel.hidden = !panel.hidden;
+  if (!panel.hidden) {
+    $("rules-text").value = readStoredRules();
+    showRuleErrors([]);
+  }
+}
+
+function saveRules() {
+  const text = $("rules-text").value;
+  const { rules, errors } = parseRules(text);
+
+  if (errors.length > 0) {
+    showRuleErrors(errors);
+    return;
+  }
+
+  setCustomRules(rules);
+  writeStoredRules(text);
+  showRuleErrors([]);
+  setNote(`已应用 ${rules.length} 条自定义规则（本机生效，不上传）。`);
+  render();
+}
+
+function clearRules() {
+  $("rules-text").value = "";
+  setCustomRules([]);
+  writeStoredRules("");
+  showRuleErrors([]);
+  setNote("已清空自定义规则，恢复内建规则。");
+  render();
+}
+
 function boot() {
+  // 先把上次保存的自定义规则装回去，再渲染首屏
+  const storedRules = readStoredRules();
+  if (storedRules) {
+    const { rules } = parseRules(storedRules);
+    if (rules.length > 0) setCustomRules(rules);
+  }
+
   render();
 
   $("btn-search").addEventListener("click", () => runSearch($("q").value));
@@ -303,6 +378,9 @@ function boot() {
   });
 
   $("btn-dup").addEventListener("click", runDuplicateCheck);
+  $("btn-rules").addEventListener("click", toggleRulesPanel);
+  $("btn-rules-save").addEventListener("click", saveRules);
+  $("btn-rules-clear").addEventListener("click", clearRules);
 
   $("btn-export").addEventListener("click", () => {
     const html = renderReportHtml({

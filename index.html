@@ -27,10 +27,22 @@
       <button id="btn-pick">选择本地目录…</button>
       <button id="btn-export">导出报告</button>
       <button id="btn-dup">查重复</button>
+      <button id="btn-rules">规则</button>
       <input id="dir-input" type="file" webkitdirectory multiple hidden />
     </section>
 
     <div id="assist" class="assist-slot"></div>
+
+    <section id="rules" class="rules-slot" hidden>
+      <h2>自定义敏感规则 <small>每行一条：等级（L1–L4）+ 关键词，用逗号或空格分隔；# 开头是注释</small></h2>
+      <textarea id="rules-text" rows="6" spellcheck="false" placeholder="L4 门禁卡, 工牌&#10;L3 报销单 住宿&#10;# 自定义规则优先于内建规则"></textarea>
+      <div class="rules-actions">
+        <button id="btn-rules-save" class="primary">保存并应用</button>
+        <button id="btn-rules-clear">清空规则</button>
+        <span class="rules-hint">规则只保存在本机浏览器里，不会上传。</span>
+      </div>
+      <p id="rules-errors" class="rules-errors" hidden></p>
+    </section>
 
     <p class="note" id="note" hidden></p>
     <section class="stats" id="stats"></section>
