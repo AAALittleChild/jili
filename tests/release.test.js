@@ -70,7 +70,9 @@ test("sw.js: 是网络优先，而不是缓存优先", () => {
 
 test("sw.js: 请求必须绕过 HTTP 强缓存，否则改样式用户看不到", () => {
   const sw = readFileSync(join(ROOT, "sw.js"), "utf8");
-  assert.match(sw, /fetch\(request,\s*\{\s*cache:\s*"no-cache"\s*\}\)/, "应以 no-cache 强制校验");
+  // no-cache 只是"允许校验"，服务器给 304 就仍会拿到旧副本；
+  // reload 才是完全绕开本地缓存重新取（详见 tests/sw.test.js）。
+  assert.match(sw, /fetch\(request,\s*\{\s*cache:\s*"reload"\s*\}\)/, "应以 reload 绕开 HTTP 缓存");
 });
 
 test("sw.js: 资源清单包含版本文件与入口", () => {

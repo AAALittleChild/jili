@@ -36,6 +36,11 @@ const ASSETS = [
   "./src/core/timeline.js",
   "./src/core/duplicates.js",
   "./src/core/similar.js",
+  "./src/core/advice.js",
+  "./src/core/place.js",
+  "./src/core/evalset.js",
+  "./src/core/listView.js",
+  "./src/ui/extractWorker.js",
 ];
 
 self.addEventListener("install", (event) => {
@@ -64,10 +69,11 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   // 网络优先：成功就顺手更新缓存；失败才回落到缓存。
-  // cache: "no-cache" 强制向服务器校验，否则 GitHub Pages 的 10 分钟强缓存
-  // 会让用户一直看到旧样式（曾导致菜单"收不起来"）。
+  // cache: "reload" 完全绕开浏览器 HTTP 缓存。
+  // 用 "no-cache" 不够——它仍允许服务器拿 304 命中旧副本，
+  // 于是「部署完按 F5 还是旧版」；"reload" 才是真的去取。
   event.respondWith(
-    fetch(request, { cache: "no-cache" })
+    fetch(request, { cache: "reload" })
       .then((response) => {
         const copy = response.clone();
         caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => {});

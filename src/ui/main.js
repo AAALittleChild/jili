@@ -89,6 +89,8 @@ const state = {
   compare: [],
   // 扫描时被跳过的条目（权限/云盘占位/文件系统异常），如实展示
   scanSkipped: [],
+  // 新 SW 接管后只自动刷新一次，避免循环
+  swReloaded: false,
   // 是否展开「检索过程」
   showReplay: false,
   // 文件 id → 正文（只在内存里，不落盘、不上传）
@@ -1548,8 +1550,22 @@ function boot() {
   // 注册 Service Worker：让每次打开都先向网络要最新版（离线时回落到缓存）。
   // 只在支持且是安全上下文时尝试，失败不影响页面使用。
   if (typeof navigator !== "undefined" && "serviceWorker" in navigator && typeof location !== "undefined" && location.protocol === "https:") {
-    // 版本号带在查询串里，让 SW 的缓存随版本更新（见 sw.js 顶部注释）
-    navigator.serviceWorker.register(`./sw.js?v=${VERSION}`).catch(() => {});
+    // 首次访问时还没有 SW 接管，这时不能因为 controllerchange 就刷新（会打断使用）
+    const hadController = Boolean(navigator.serviceWorker.controller);
+
+    // updateViaCache: "none" —— 别让浏览器拿 HTTP 缓存里的旧 sw.js 来比对版本
+    navigator.serviceWorker
+      .register(`./sw.js?v=${VERSION}`, { updateViaCache: "none" })
+      .then((registration) => registration.update?.())
+      .catch(() => {});
+
+    // 新版本接管后自动刷新一次：用户按 F5 就够了，不必记 Ctrl+Shift+R
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!hadController) return;
+      if (state.swReloaded) return;
+      state.swReloaded = true;
+      globalThis.location?.reload?.();
+    });
   }
 
   // 异步恢复上次扫描；失败时保持示例数据可用
