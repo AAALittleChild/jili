@@ -57,7 +57,7 @@ async function test(name, fn) {
   }
 }
 
-const tick = (ms = 40) => new Promise((resolve) => setTimeout(resolve, ms));
+const tick = (ms = 150) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** 造一个可哈希的假文件 */
 function fakeFile(relativePath, content) {

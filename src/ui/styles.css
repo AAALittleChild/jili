@@ -319,37 +319,43 @@ code {
 
 .timeline h2 small { color: var(--line); font-weight: 400; margin-left: 4px; }
 
-.tl-years {
+/* 年份选择栏 */
+.tl-picker {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 20px 28px;
-  margin-top: 12px;
+  gap: 8px;
+  margin: 10px 0 14px;
 }
 
-.tl-year { margin: 0; }
-
-.tl-year-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
-
-.tl-year-btn {
-  padding: 3px 10px;
+.tl-pick {
+  padding: 5px 12px;
   border-radius: 999px;
   border: 1px solid #2a3a4d;
   background: #121b26;
-  color: var(--accent);
+  color: var(--muted);
   font-size: 12px;
   cursor: pointer;
+  font-variant-numeric: tabular-nums;
 }
 
-.tl-year-btn:hover { border-color: var(--accent); }
+.tl-pick:hover { border-color: var(--accent); color: var(--accent); }
 
-.tl-count { color: var(--muted); font-size: 12px; }
+.tl-pick.is-picked {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #06121c;
+  font-weight: 600;
+}
+
+.tl-pick-count { opacity: .7; margin-left: 2px; }
+
+.tl-chart { padding: 0 2px; }
 
 .tl-months {
   display: flex;
   align-items: flex-end;
-  gap: 5px;
-  height: 120px;
+  gap: 6px;
+  height: 140px;
 }
 
 .tl-month {
@@ -357,7 +363,7 @@ code {
   flex-direction: column;
   justify-content: flex-end;
   align-items: center;
-  width: 26px;
+  flex: 1;
   height: 100%;
   padding: 0;
   border: 0;
@@ -365,17 +371,35 @@ code {
   cursor: pointer;
 }
 
+/* 没有文件的月份：留位置但不响应点击 */
+.tl-month.is-empty { cursor: default; }
+
 .tl-bar {
-  width: 18px;
+  width: 100%;
+  max-width: 34px;
   background: #3c6080;
   border-radius: 3px 3px 0 0;
   transition: background .15s;
 }
 
+.tl-month.is-empty .tl-bar { background: #1e2a38; }
+
 .tl-month:hover .tl-bar,
 .tl-month.is-peak .tl-bar { background: var(--accent); }
 
 .tl-label { margin-top: 4px; font-size: 10px; color: var(--muted); }
+
+.tl-month.is-empty .tl-label { color: var(--line); }
+
+.tl-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 11px;
+}
 
 /* 重复文件 */
 .duplicates-slot:empty { display: none; }

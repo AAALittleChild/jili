@@ -139,41 +139,88 @@ test("renderCorrection: 没有建议时不占位", () => {
   assert.equal(renderCorrection(""), "");
 });
 
-// ---------------------------------------------------------------- 时间轴
-test("renderTimeline: 每个有数据的月份都渲染成可点的柱子", () => {
+// ---------------------------------------------------------------- 时间轴（年份选择器）
+const pickYear = (timeline) => timeline.years[timeline.years.length - 1].year;
+
+test("renderTimeline: 默认展示最近一年，并且只有 12 个槽位", () => {
   const timeline = buildTimeline(SAMPLE_FILES);
   const html = renderTimeline(timeline);
 
-  const monthCount = timeline.years.reduce((sum, year) => sum + year.months.length, 0);
-  const rendered = (html.match(/data-month="/g) ?? []).length;
-  assert.equal(rendered, monthCount, "柱子数量应等于有数据的月份数");
+  const slots = (html.match(/class="tl-month[ "]/g) ?? []).length;
+  assert.equal(slots, 12, `应固定 12 个槽位，实际 ${slots}`);
   assert.ok(html.includes("时间分布"), "应有标题");
-  assert.ok(html.includes("data-year="), "年份也应可点");
 });
 
-test("renderTimeline: 柱高按当月文件数相对最高值缩放", () => {
+test("renderTimeline: 年份选择栏列出全部年份，并标出当前年份", () => {
   const timeline = buildTimeline(SAMPLE_FILES);
   const html = renderTimeline(timeline);
-  assert.ok(/height:\s*100%/.test(html), "最高的一根应占满高度");
+  const latest = pickYear(timeline);
+
+  for (const year of timeline.years) {
+    assert.ok(html.includes(`data-year-pick="${year.year}"`), `缺少 ${year.year} 年选项`);
+  }
+  assert.ok(
+    html.includes(`data-year-pick="${latest}"`) && html.includes("is-picked"),
+    "当前年份应有选中态",
+  );
+});
+
+test("renderTimeline: 指定年份时只画那一年的月份", () => {
+  const timeline = buildTimeline(SAMPLE_FILES);
+  const first = timeline.years[0];
+  const html = renderTimeline(timeline, first.year);
+
+  const month = String(first.months[0].month).padStart(2, "0");
+  assert.ok(html.includes(`data-month="${first.year}-${month}"`), "应包含该年有数据的月份");
+
+  for (const other of timeline.years.filter((year) => year.year !== first.year)) {
+    assert.ok(!html.includes(`data-month="${other.year}-`), `不该出现 ${other.year} 年的月份`);
+  }
+});
+
+test("renderTimeline: 没有文件的月份只是占位，不可点", () => {
+  const html = renderTimeline(
+    {
+      years: [{ year: 2025, count: 1, months: [{ month: 6, count: 1, levels: { L1: 1, L2: 0, L3: 0, L4: 0 } }] }],
+      max: 1,
+      total: 1,
+    },
+    2025,
+  );
+  assert.equal((html.match(/is-empty/g) ?? []).length, 11, "应有 11 个空月份占位");
+  assert.ok(!html.includes('data-month="2025-01"'), "空月份不该可点");
+});
+
+test("renderTimeline: 柱高用平方根缩放，1 个文件也看得见", () => {
+  const html = renderTimeline(
+    {
+      years: [
+        {
+          year: 2025,
+          count: 101,
+          months: [
+            { month: 1, count: 100, levels: { L1: 100, L2: 0, L3: 0, L4: 0 } },
+            { month: 2, count: 1, levels: { L1: 1, L2: 0, L3: 0, L4: 0 } },
+          ],
+        },
+      ],
+      max: 100,
+      total: 101,
+    },
+    2025,
+  );
+
+  const heights = [...html.matchAll(/height:\s*(\d+)%/g)].map((match) => Number(match[1]));
+  assert.ok(heights.includes(100), "最大值应占满");
+  assert.ok(
+    heights.some((height) => height >= 6 && height < 20),
+    `1 个文件的柱子应可见，实际 ${JSON.stringify(heights)}`,
+  );
 });
 
 test("renderTimeline: 空数据时不渲染空壳", () => {
   assert.equal(renderTimeline({ years: [], max: 0, total: 0 }), "");
   assert.equal(renderTimeline(null), "");
-});
-
-test("renderTimeline: 年份并排放在同一个横向容器里（而不是竖向堆叠）", () => {
-  const timeline = buildTimeline(SAMPLE_FILES);
-  const html = renderTimeline(timeline);
-
-  assert.ok(html.includes('class="tl-years"'), "需要一个横向容器 .tl-years");
-  const blocks = (html.match(/class="tl-year"/g) ?? []).length;
-  assert.equal(blocks, timeline.years.length, "每年一个块，且都放在这个容器里");
-
-  const wrapperStart = html.indexOf('class="tl-years"');
-  const firstYear = html.indexOf('class="tl-year"');
-  const lastYear = html.lastIndexOf('class="tl-year"');
-  assert.ok(wrapperStart < firstYear && lastYear > firstYear, "年份块应包在容器内");
 });
 
 // ---------------------------------------------------------------- 重复文件

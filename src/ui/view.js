@@ -330,46 +330,64 @@ export function renderCorrection(suggestion) {
 }
 
 /**
- * 时间轴：按年分组，每月一根可点的柱子。
- * 点年份 → 搜「2025年」；点月份 → 搜「2025年11月」。
+ * 时间轴：顶部是年份选择栏，下面固定 12 个月槽位。
+ *
+ * 设计取舍：
+ *  - 一次只看一年，避免「多个年份的月份挤在同一条底线上」看不懂
+ *  - 固定 12 槽，缺数据的月份也占位，这样不同年份的形状可以横向对比
+ *  - 柱高用平方根缩放：某个月有 2000 个文件时，1 个文件的月份不至于变成 0 像素
+ *
  * @param {{years:object[], max:number, total:number}|null} timeline
+ * @param {number} [selectedYear] 不传则用最近一年
  * @returns {string}
  */
-export function renderTimeline(timeline) {
+export function renderTimeline(timeline, selectedYear) {
   const years = Array.isArray(timeline?.years) ? timeline.years : [];
   if (years.length === 0) return "";
 
-  const max = Math.max(1, Number(timeline.max) || 1);
+  const latest = years[years.length - 1].year;
+  const picked = years.some((year) => year.year === selectedYear) ? selectedYear : latest;
+  const current = years.find((year) => year.year === picked);
+  const max = Math.max(1, ...current.months.map((month) => month.count));
 
-  const blocks = years
+  const chips = years
     .map((year) => {
-      const bars = year.months
-        .map((month) => {
-          const height = Math.max(6, Math.round((month.count / max) * 100));
-          const active = month.count === max ? " is-peak" : "";
-          return `<button class="tl-month${active}" data-month="${year.year}-${String(month.month).padStart(2, "0")}" title="${year.year} 年 ${month.month} 月 · ${month.count} 个文件">
-  <span class="tl-bar" style="height:${height}%"></span>
-  <span class="tl-label">${month.month}</span>
-</button>`;
-        })
-        .join("\n");
-
-      return `<div class="tl-year">
-  <div class="tl-year-head">
-    <button class="tl-year-btn" data-year="${year.year}">${year.year} 年</button>
-    <span class="tl-count">${year.count} 个</span>
-  </div>
-  <div class="tl-months">
-${bars}
-  </div>
-</div>`;
+      const active = year.year === picked ? " is-picked" : "";
+      return `<button class="tl-pick${active}" data-year-pick="${year.year}">${year.year} 年 <span class="tl-pick-count">${year.count}</span></button>`;
     })
-    .join("\n");
+    .join("");
+
+  const slots = [];
+  for (let month = 1; month <= 12; month += 1) {
+    const data = current.months.find((item) => item.month === month);
+    if (!data || data.count === 0) {
+      slots.push(`<span class="tl-month is-empty" title="${picked} 年 ${month} 月 · 0 个文件">
+  <span class="tl-bar" style="height:3%"></span>
+  <span class="tl-label">${month}</span>
+</span>`);
+      continue;
+    }
+
+    // 平方根缩放：既保留大小关系，又让小数值可见
+    const height = Math.max(6, Math.round(Math.sqrt(data.count / max) * 100));
+    const peak = data.count === max ? " is-peak" : "";
+    slots.push(`<button class="tl-month${peak}" data-month="${picked}-${String(month).padStart(2, "0")}" title="${picked} 年 ${month} 月 · ${data.count} 个文件（L4 ${data.levels.L4} / L3 ${data.levels.L3}）">
+  <span class="tl-bar" style="height:${height}%"></span>
+  <span class="tl-label">${month}</span>
+</button>`);
+  }
 
   return `<section class="timeline">
   <h2>时间分布 <small>共 ${Number(timeline.total) || 0} 个文件 · 点柱子按月份筛选</small></h2>
-  <div class="tl-years">
-${blocks}
+  <div class="tl-picker">${chips}</div>
+  <div class="tl-chart">
+    <div class="tl-months">
+${slots.join("\n")}
+    </div>
+  </div>
+  <div class="tl-foot">
+    <span>${picked} 年 · ${current.count} 个文件 · 柱高按数量开方缩放</span>
+    <button class="chip" data-year="${picked}">搜「${picked}年」</button>
   </div>
 </section>`;
 }

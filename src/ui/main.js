@@ -36,6 +36,8 @@ const state = {
   activeIndex: -1,
   // 文件列表一次渲染多少行（大目录分页，避免一次塞几千个 DOM 节点）
   listLimit: 200,
+  // 时间轴当前查看的年份（null 表示自动选最近一年）
+  timelineYear: null,
   // 上一次「真正扫描出来」的清单，用来算增量（示例数据不算扫描基线）
   scanBase: null,
 };
@@ -84,8 +86,16 @@ function renderPanes() {
 
 function render() {
   renderStats();
-  renderPanes();  const timelineSlot = $("timeline");
-  if (timelineSlot) timelineSlot.innerHTML = renderTimeline(buildTimeline(state.files));
+  renderPanes();
+  const timelineSlot = $("timeline");
+  if (timelineSlot) {
+    const timeline = buildTimeline(state.files);
+    const years = Array.isArray(timeline.years) ? timeline.years : [];
+    const fallback = years.length > 0 ? years[years.length - 1].year : null;
+    // 选中的年份在新数据里不存在时，回落到最近一年
+    if (!years.some((year) => year.year === state.timelineYear)) state.timelineYear = fallback;
+    timelineSlot.innerHTML = renderTimeline(timeline, state.timelineYear ?? fallback ?? undefined);
+  }
   $("source-pill").textContent = state.source;
   const versionSlot = $("version");
   if (versionSlot) versionSlot.textContent = `v${VERSION}`;
@@ -325,6 +335,14 @@ function boot() {
       const word = correct.getAttribute("data-correct");
       $("q").value = word;
       runSearch(word);
+      return;
+    }
+
+    // 时间轴：切换年份只改图表，不动查询
+    const yearPick = event.target.closest("[data-year-pick]");
+    if (yearPick) {
+      state.timelineYear = Number(yearPick.getAttribute("data-year-pick"));
+      render();
       return;
     }
 
