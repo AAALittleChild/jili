@@ -18,16 +18,21 @@ export const WEIGHTS = { lexical: 0.65, rule: 0.25, attr: 0.1 };
  * 把一条文件记录展开成可检索的 token 集合。
  * 除文件名外，位置、类型中文名、语义标签、敏感等级都参与召回——
  * 这是「搜视频」「搜财务」这类查询能命中的原因。
+ * 传入正文时，正文 token 也进入索引（只取前若干词，控制成本）。
  */
-function docTokens(file, meta) {
+function docTokens(file, meta, contentText = "") {
   return [
     ...tokenize(file.name ?? ""),
     ...tokenize(file.location ?? ""),
     ...tokenize(TYPE_LABEL[file.type] ?? ""),
     ...meta.tags.flatMap((tag) => tokenize(tag)),
     normalize(meta.level),
+    ...tokenize(contentText).slice(0, MAX_CONTENT_TOKENS),
   ];
 }
+
+/** 正文 token 的上限：够用即可，避免大文件把索引拖垮 */
+const MAX_CONTENT_TOKENS = 400;
 
 /** 规则相关度：等级本身给基础分，命中用户查询的语义类别再拉高 */
 function ruleScore(meta, parsed) {
@@ -52,7 +57,8 @@ function attrScore(file, parsed) {
 function buildReason(entry, note) {
   const bits = [];
   if (entry.matchedTokens.length > 0) {
-    bits.push(`命中「${entry.matchedTokens.join("」「")}」`);
+    const via = entry.contentHit ? "（含正文命中）" : "";
+    bits.push(`命中「${entry.matchedTokens.join("」「")}」${via}`);
   } else if (entry.meta.tags.length > 0) {
     // 说清是哪一类标签把它带进来的，而不是一句含糊的「由规则带入」
     bits.push(`没有直接命中关键词，由语义标签「${entry.meta.tags.join("」「")}」带入`);
@@ -82,8 +88,15 @@ const CONSTRAINT_LABELS = {
  * 跑一次完整管线（不含反事实计算）。
  * @returns {{results:object[], stages:object[], note:string|null}}
  */
-function execute(list, parsed, terms, limit) {
+function execute(list, parsed, terms, limit, contents) {
   const metaOf = new Map(list.map((file) => [file.id, classify(file.name, file.path)]));
+
+  /** 正文：支持 Map 或普通对象；没有就返回空串 */
+  const contentOf = (file) => {
+    if (!contents) return "";
+    if (typeof contents.get === "function") return contents.get(file.id) ?? "";
+    return contents[file.id] ?? "";
+  };
 
   const hardMatch = (file) => {
     if (parsed.year && Number(String(file.modifiedAt).slice(0, 4)) !== parsed.year) return false;
@@ -106,7 +119,19 @@ function execute(list, parsed, terms, limit) {
     note = "硬性条件没有命中任何文件，已放宽为软约束";
   }
 
-  const tokenArr = new Map(pool.map((file) => [file.id, docTokens(file, metaOf.get(file.id))]));
+  // 元数据 token 与正文 token 分开记，用于判断「这条是正文命中的吗」
+  const baseTokens = new Map(pool.map((file) => [file.id, docTokens(file, metaOf.get(file.id))]));
+  const contentOnly = new Map();
+  const tokenArr = new Map();
+
+  for (const file of pool) {
+    const base = baseTokens.get(file.id);
+    const extra = tokenize(contentOf(file)).slice(0, MAX_CONTENT_TOKENS);
+    const baseSet = new Set(base);
+    contentOnly.set(file.id, new Set(extra.filter((token) => !baseSet.has(token))));
+    tokenArr.set(file.id, [...base, ...extra]);
+  }
+
   const tokenSet = new Map(pool.map((file) => [file.id, new Set(tokenArr.get(file.id))]));
 
   // 「2026年」「2026年6月」这类只含数字的日期查询：不要求命中关键词
@@ -123,12 +148,16 @@ function execute(list, parsed, terms, limit) {
     const rule = ruleScore(meta, parsed);
     const attr = attrScore(file, parsed);
     const score = WEIGHTS.lexical * lexical + WEIGHTS.rule * rule + WEIGHTS.attr * attr;
+    const matchedTokens = terms.filter((term) => tokenSet.get(file.id).has(term));
+    const onlyContent = contentOnly.get(file.id) ?? new Set();
     return {
       file,
       meta,
       score,
       parts: { lexical, rule, attr },
-      matchedTokens: terms.filter((term) => tokenSet.get(file.id).has(term)),
+      matchedTokens,
+      // 命中的词里只要有一个只出现在正文中，就说明这条是正文命中
+      contentHit: matchedTokens.some((term) => onlyContent.has(term)),
     };
   });
 
@@ -177,12 +206,12 @@ function describeParsed(parsed) {
  * 反事实：哪个约束去掉之后会多出结果，多出几条。
  * 这是「为什么不在」那一半的解释——用户最需要、竞品最缺。
  */
-function buildAlternatives(list, parsed, terms, limit, baseCount) {
+function buildAlternatives(list, parsed, terms, limit, baseCount, contents) {
   const out = [];
   for (const key of ["year", "month", "type", "minSizeKB", "maxSizeKB"]) {
     if (!parsed[key]) continue;
     const relaxed = { ...parsed, [key]: null };
-    const extra = execute(list, relaxed, terms, limit).results.length - baseCount;
+    const extra = execute(list, relaxed, terms, limit, contents).results.length - baseCount;
     if (extra > 0) out.push({ drop: key, label: CONSTRAINT_LABELS[key](parsed[key]), extra });
   }
   return out.sort((a, b) => b.extra - a.extra);
@@ -191,12 +220,14 @@ function buildAlternatives(list, parsed, terms, limit, baseCount) {
 /**
  * @param {object[]} files 文件记录（含 id/name/path/location/type/sizeKB/modifiedAt）
  * @param {string} query 自然语言查询
- * @param {{limit?:number}} [options]
+ * @param {{limit?:number, ignore?:string[], contents?:Map<string,string>|Record<string,string>}} [options]
+ *   contents 是「文件 id → 正文」，传了才参与检索；不传就只搜元数据。
  * @returns {{results:object[], alternatives:object[], stages:object[], note:string|null}}
  */
 export function search(files, query, options = {}) {
   const limit = options.limit ?? 12;
   const ignore = new Set(Array.isArray(options.ignore) ? options.ignore : []);
+  const contents = options.contents ?? null;
   if (!normalize(query)) return { results: [], alternatives: [], stages: [], note: null };
 
   const parsed = parseQuery(query);
@@ -207,8 +238,8 @@ export function search(files, query, options = {}) {
   const terms = expand(tokenize(query));
   const list = Array.isArray(files) ? files : [];
 
-  const base = execute(list, parsed, terms, limit);
-  const alternatives = buildAlternatives(list, parsed, terms, limit, base.results.length);
+  const base = execute(list, parsed, terms, limit, contents);
+  const alternatives = buildAlternatives(list, parsed, terms, limit, base.results.length, contents);
 
   return { ...base, alternatives };
 }

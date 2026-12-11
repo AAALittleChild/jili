@@ -2,7 +2,16 @@
  * 界面装配：只负责「读事件 → 调内核 → 用 view 渲染」。
  * 没有框架，没有构建步骤，浏览器直接跑 ES 模块。
  */
-import { search, suggestCorrection, buildTimeline, findDuplicates, findSimilar, parseRules, setCustomRules } from "../core/index.js";
+import {
+  search,
+  suggestCorrection,
+  buildTimeline,
+  findDuplicates,
+  findSimilar,
+  parseRules,
+  setCustomRules,
+  extractTextFromBytes,
+} from "../core/index.js";
 import { SAMPLE_FILES } from "../core/sample.js";
 import { classify } from "../core/rules.js";
 import {
@@ -41,6 +50,8 @@ const state = {
   timelineYear: null,
   // 是否展开「检索过程」
   showReplay: false,
+  // 文件 id → 正文（只在内存里，不落盘、不上传）
+  contents: new Map(),
   // 上一次「真正扫描出来」的清单，用来算增量（示例数据不算扫描基线）
   scanBase: null,
 };
@@ -144,7 +155,7 @@ function runSearch(query, options = {}) {
     render();
     return;
   }
-  const result = search(state.files, query, options);
+  const result = search(state.files, query, { ...options, contents: state.contents });
   state.result = result;
   setNote(result.note ?? "");
   renderAssist();
@@ -213,6 +224,7 @@ async function applyScan(files, source, truncated, blobs) {
   state.source = source;
   state.result = null;
   state.blobs = blobs instanceof Map ? blobs : new Map();
+  state.contents = new Map();
   state.selected = null;
   state.activeIndex = -1;
   state.listLimit = 200;
@@ -331,6 +343,72 @@ function clearRules() {
   render();
 }
 
+const MAX_CONTENT_FILES = 300;
+const MAX_CONTENT_BYTES = 8 * 1024 * 1024;
+
+/** 浏览器端的 deflate 解压（DecompressionStream 只有异步接口） */
+async function inflateRawBrowser(bytes) {
+  if (typeof DecompressionStream === "undefined") throw new Error("当前浏览器不支持解压");
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+/**
+ * 抽取正文并建索引：用户主动触发，正文只在内存中。
+ * 如实统计「抽到 / 不支持 / 失败」三类，不把失败说成成功。
+ */
+async function runContentIndex() {
+  if (!state.blobs || state.blobs.size === 0) {
+    setNote("正文抽取需要真实文件内容：示例数据不含文件，请先「选择本地目录」。");
+    return;
+  }
+
+  setNote("正在抽取正文（本地解析，不上传）…");
+  const contents = new Map();
+  let ok = 0;
+  let unsupported = 0;
+  let failed = 0;
+
+  const targets = state.files.filter((file) => state.blobs.has(file.id)).slice(0, MAX_CONTENT_FILES);
+
+  for (const file of targets) {
+    const blob = state.blobs.get(file.id);
+    if (!blob || typeof blob.arrayBuffer !== "function") {
+      failed += 1;
+      continue;
+    }
+    if (blob.size > MAX_CONTENT_BYTES) {
+      unsupported += 1;
+      continue;
+    }
+
+    try {
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      const result = await extractTextFromBytes(bytes, file.name, { inflateRaw: inflateRawBrowser });
+      if (result.kind === "text" || result.kind === "ooxml") {
+        contents.set(file.id, result.text);
+        ok += 1;
+      } else {
+        unsupported += 1;
+      }
+    } catch {
+      failed += 1;
+    }
+  }
+
+  state.contents = contents;
+  const skipped = state.files.length - targets.length;
+  const bits = [`已抽取 ${ok} 个文件的正文`];
+  if (unsupported > 0) bits.push(`${unsupported} 个不支持（PDF/无文本等）`);
+  if (failed > 0) bits.push(`${failed} 个读取失败`);
+  if (skipped > 0) bits.push(`还有 ${skipped} 个未处理（上限 ${MAX_CONTENT_FILES}）`);
+  bits.push("正文只在内存中，不上传");
+
+  setNote(bits.join(" · "));
+  if (state.result) runSearch(state.query);
+  else render();
+}
+
 function boot() {
   // 先把上次保存的自定义规则装回去，再渲染首屏
   const storedRules = readStoredRules();
@@ -353,6 +431,7 @@ function boot() {
     state.selected = null;
     state.suggestion = null;
     state.blobs = new Map();
+    state.contents = new Map();
     state.activeIndex = -1;
     state.listLimit = 200;
     $("q").value = "";
@@ -390,6 +469,7 @@ function boot() {
   });
 
   $("btn-dup").addEventListener("click", runDuplicateCheck);
+  $("btn-content").addEventListener("click", runContentIndex);
   $("btn-rules").addEventListener("click", toggleRulesPanel);
   $("btn-replay").addEventListener("click", () => {
     state.showReplay = !state.showReplay;

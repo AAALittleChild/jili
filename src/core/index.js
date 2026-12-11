@@ -10,3 +10,4 @@ export { buildTimeline } from "./timeline.js";
 export { findDuplicates } from "./duplicates.js";
 export { findSimilar } from "./similar.js";
 export { rankOf, recallAtK, meanReciprocalRank } from "./metrics.js";
+export { extractTextFromBytes, stripMarkup, readZipEntries } from "./textExtract.js";
