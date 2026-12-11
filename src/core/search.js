@@ -117,31 +117,33 @@ function execute(list, parsed, terms, limit) {
   const lex = bm25Score(index, terms);
   const maxLex = Math.max(0, ...lex.values());
 
-  const scored = pool
-    .map((file) => {
-      const meta = metaOf.get(file.id);
-      const lexical = maxLex > 0 ? (lex.get(file.id) ?? 0) / maxLex : 0;
-      const rule = ruleScore(meta, parsed);
-      const attr = attrScore(file, parsed);
-      const score = WEIGHTS.lexical * lexical + WEIGHTS.rule * rule + WEIGHTS.attr * attr;
-      return {
-        file,
-        meta,
-        score,
-        parts: { lexical, rule, attr },
-        matchedTokens: terms.filter((term) => tokenSet.get(file.id).has(term)),
-      };
-    })
-    // 只保留「真的相关」的结果：命中关键词，或命中查询指向的语义类别。
-    // 仅靠敏感等级高不算相关——否则任何查询都会把所有 L4 文件倒出来。
-    // 例外：纯日期查询（如「2026年」「2026年6月」）本来就以时间作为唯一条件，
-    // 此时约束本身就是选择依据，不该再要求命中关键词。
-    .filter(
-      (entry) =>
-        onlyDate ||
-        entry.parts.lexical > 0 ||
-        Boolean(parsed.category && entry.meta.tags.includes(parsed.category)),
-    )
+  const entries = pool.map((file) => {
+    const meta = metaOf.get(file.id);
+    const lexical = maxLex > 0 ? (lex.get(file.id) ?? 0) / maxLex : 0;
+    const rule = ruleScore(meta, parsed);
+    const attr = attrScore(file, parsed);
+    const score = WEIGHTS.lexical * lexical + WEIGHTS.rule * rule + WEIGHTS.attr * attr;
+    return {
+      file,
+      meta,
+      score,
+      parts: { lexical, rule, attr },
+      matchedTokens: terms.filter((term) => tokenSet.get(file.id).has(term)),
+    };
+  });
+
+  // 只保留「真的相关」的结果：命中关键词，或命中查询指向的语义类别。
+  // 仅靠敏感等级高不算相关——否则任何查询都会把所有 L4 文件倒出来。
+  // 例外：纯日期查询（如「2026年」「2026年6月」）本来就以时间作为唯一条件，
+  // 此时约束本身就是选择依据，不该再要求命中关键词。
+  const kept = entries.filter(
+    (entry) =>
+      onlyDate ||
+      entry.parts.lexical > 0 ||
+      Boolean(parsed.category && entry.meta.tags.includes(parsed.category)),
+  );
+
+  const scored = kept
     .sort((a, b) => b.score - a.score || b.file.sizeKB - a.file.sizeKB)
     .slice(0, limit)
     .map((entry) => ({ ...entry, reason: buildReason(entry, note) }));
@@ -149,11 +151,26 @@ function execute(list, parsed, terms, limit) {
   return {
     results: scored,
     stages: [
+      { name: "查询解析", detail: describeParsed(parsed) },
+      { name: "扩展词", detail: terms.join(" ") || "（无）" },
       { name: "属性过滤", in: list.length, out: pool.length },
-      { name: "打分排序", in: pool.length, out: scored.length },
+      { name: "相关性过滤", in: pool.length, out: kept.length },
+      { name: "排序截断", in: kept.length, out: scored.length },
     ],
     note,
   };
+}
+
+/** 把解析出的结构化条件写成一句人话，供「检索过程」展示 */
+function describeParsed(parsed) {
+  const bits = [];
+  if (parsed.year) bits.push(`年份 ${parsed.year}`);
+  if (parsed.month) bits.push(`${parsed.month} 月`);
+  if (parsed.type) bits.push(`类型 ${TYPE_LABEL[parsed.type] ?? parsed.type}`);
+  if (parsed.category) bits.push(`类别 ${parsed.category}`);
+  if (parsed.minSizeKB) bits.push(`大于 ${parsed.minSizeKB} KB`);
+  if (parsed.maxSizeKB) bits.push(`小于 ${parsed.maxSizeKB} KB`);
+  return bits.length > 0 ? bits.join(" · ") : "无结构化条件（纯关键词）";
 }
 
 /**

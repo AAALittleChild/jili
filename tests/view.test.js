@@ -16,6 +16,7 @@ import {
   renderTimeline,
   renderDuplicates,
   duplicateHint,
+  renderReplay,
 } from "../src/ui/view.js";
 import { SAMPLE_FILES } from "./fixtures.js";
 import { search, buildTimeline, parseRules, setCustomRules, classify } from "../src/core/index.js";
@@ -391,6 +392,24 @@ test("classify: 自定义规则优先于内建规则", () => {
   } finally {
     setCustomRules([]);
   }
+});
+
+// ---------------------------------------------------------------- 检索过程
+test("renderReplay: 把每一步的候选数画出来", () => {
+  const { stages } = search(SAMPLE_FILES, "去年的发票");
+  const html = renderReplay(stages);
+
+  assert.ok(html.includes("检索过程"), "应有标题");
+  for (const stage of stages) {
+    assert.ok(html.includes(stage.name), `缺少步骤「${stage.name}」`);
+  }
+  assert.ok(html.includes("14 → 5"), "应显示候选数变化");
+  assert.ok(html.includes("年份 2025"), "应展示解析出的条件");
+});
+
+test("renderReplay: 没有步骤时不占位", () => {
+  assert.equal(renderReplay([]), "");
+  assert.equal(renderReplay(null), "");
 });
 
 console.log(`\n${pass} passed, ${failures.length} failed`);

@@ -16,6 +16,7 @@ import {
   renderTimeline,
   renderDuplicates,
   duplicateHint,
+  renderReplay,
 } from "./view.js";
 import { pickDirectory, supportsDirectoryPicker, filesFromInput } from "./adapters.js";
 import { nextIndex, clampIndex } from "./keys.js";
@@ -38,6 +39,8 @@ const state = {
   listLimit: 200,
   // 时间轴当前查看的年份（null 表示自动选最近一年）
   timelineYear: null,
+  // 是否展开「检索过程」
+  showReplay: false,
   // 上一次「真正扫描出来」的清单，用来算增量（示例数据不算扫描基线）
   scanBase: null,
 };
@@ -107,6 +110,14 @@ function toEntry(file) {
   return { file, meta: classify(file.name, file.path), parts: { lexical: 0, rule: 0, attr: 0 }, matchedTokens: [], reason: "" };
 }
 
+/** 渲染「检索过程」：只在用户主动展开且有结果时出现 */
+function renderReplayPanel() {
+  const slot = $("replay");
+  if (!slot) return;
+  slot.innerHTML =
+    state.showReplay && state.result ? renderReplay(state.result.stages) : "";
+}
+
 /** 渲染搜索框下方的辅助提示：纠错建议 + 「放宽 X」胶囊 */
 function renderAssist() {
   const slot = $("assist");
@@ -137,6 +148,7 @@ function runSearch(query, options = {}) {
   state.result = result;
   setNote(result.note ?? "");
   renderAssist();
+  renderReplayPanel();
   render();
 }
 
@@ -379,6 +391,10 @@ function boot() {
 
   $("btn-dup").addEventListener("click", runDuplicateCheck);
   $("btn-rules").addEventListener("click", toggleRulesPanel);
+  $("btn-replay").addEventListener("click", () => {
+    state.showReplay = !state.showReplay;
+    renderReplayPanel();
+  });
   $("btn-rules-save").addEventListener("click", saveRules);
   $("btn-rules-clear").addEventListener("click", clearRules);
 

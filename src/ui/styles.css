@@ -299,7 +299,50 @@ code {
   opacity: .85;
 }
 
-/* 自定义规则面板 */
+/* 检索过程回放 */
+.replay-slot:empty { display: none; }
+
+.replay {
+  margin: 0 0 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #10161f;
+}
+
+.replay h4 { margin: 0 0 10px; font-size: 13px; color: var(--muted); }
+.replay h4 small { color: var(--line); font-weight: 400; margin-left: 6px; }
+
+.rp-list { list-style: none; margin: 0; padding: 0; }
+
+.rp-row {
+  display: grid;
+  grid-template-columns: 20px auto 1fr auto;
+  align-items: baseline;
+  gap: 10px;
+  padding: 6px 0;
+  border-top: 1px solid #1a2331;
+  font-size: 12px;
+}
+
+.rp-row:first-child { border-top: 0; }
+
+.rp-step {
+  width: 18px;
+  height: 18px;
+  line-height: 18px;
+  text-align: center;
+  border-radius: 50%;
+  background: #1d2a38;
+  color: var(--accent);
+  font-size: 10px;
+}
+
+.rp-name { color: var(--text); white-space: nowrap; }
+.rp-detail { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.rp-count { color: var(--accent); font-variant-numeric: tabular-nums; }
+
+
 .rules-slot[hidden] { display: none; }
 
 .rules-slot {

@@ -393,11 +393,40 @@ ${slots.join("\n")}
 }
 
 /**
- * 重复文件面板：按组列出，显示可回收空间与来源目录。
- * 只做「报告」，不提供删除——破坏性动作不在本项目范围内。
- * @param {{groups:object[], totalWastedKB:number, checkedFiles:number, skippedFiles:number}|null} result
+ * 检索过程回放：每一步输入多少、剩下多少。
+ * 这是「可解释」最直白的形态——不只看结果，还看它是怎么被筛出来的。
+ * @param {{name:string, detail?:string, in?:number, out?:number}[]} stages
  * @returns {string}
  */
+export function renderReplay(stages) {
+  const list = Array.isArray(stages) ? stages.filter((stage) => stage && stage.name) : [];
+  if (list.length === 0) return "";
+
+  const rows = list
+    .map((stage, index) => {
+      const detail = stage.detail
+        ? `<span class="rp-detail">${escapeHtml(stage.detail)}</span>`
+        : "";
+      const counts =
+        typeof stage.in === "number" && typeof stage.out === "number"
+          ? `<span class="rp-count">${stage.in} → ${stage.out}</span>`
+          : "";
+      return `<li class="rp-row">
+  <span class="rp-step">${index + 1}</span>
+  <span class="rp-name">${escapeHtml(stage.name)}</span>
+  ${detail}
+  ${counts}
+</li>`;
+    })
+    .join("\n");
+
+  return `<section class="replay">
+  <h4>检索过程 <small>${list.length} 步</small></h4>
+  <ol class="rp-list">
+${rows}
+  </ol>
+</section>`;
+}
 export function renderDuplicates(result) {
   if (!result) return "";
 

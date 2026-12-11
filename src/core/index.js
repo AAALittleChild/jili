@@ -9,3 +9,4 @@ export { search, WEIGHTS } from "./search.js";
 export { buildTimeline } from "./timeline.js";
 export { findDuplicates } from "./duplicates.js";
 export { findSimilar } from "./similar.js";
+export { rankOf, recallAtK, meanReciprocalRank } from "./metrics.js";
