@@ -81,13 +81,14 @@ export function renderResultCards(results, activeIndex = -1) {
       const meta = entry.meta ?? metaOf(entry.file);
       const score = Number(entry.score ?? 0).toFixed(2);
       const active = index === activeIndex ? " is-active" : "";
+      const tokens = entry.matchedTokens ?? [];
       return `<article id="result-${index}" class="result${active}" role="option" aria-selected="${index === activeIndex}" data-id="${escapeHtml(entry.file.id)}" tabindex="0">
   <header>
     ${badge(meta.level)}
-    <h3>${escapeHtml(entry.file.name)}</h3>
+    <h3>${highlight(entry.file.name, tokens)}</h3>
     <span class="score" title="融合得分">${score}</span>
   </header>
-  <p class="reason">${escapeHtml(entry.reason ?? "")}</p>
+  <p class="reason">${highlight(entry.reason ?? "", tokens)}</p>
 </article>`;
     })
     .join("\n");
@@ -636,6 +637,41 @@ export function duplicateHint({ source = "", hasBlobs = false, restored = false 
     return "重复检测需要文件内容：示例数据不含真实文件，请先「选择本地目录」。";
   }
   return "还没有可用的文件内容，请先选择本地目录。";
+}
+
+/** 把命中词在文本里标出来（先转义再加 <mark>，避免注入） */
+export function highlight(text, tokens) {
+  const escaped = escapeHtml(text ?? "");
+  const list = (Array.isArray(tokens) ? tokens : [])
+    .map((token) => String(token ?? "").trim())
+    .filter((token) => token.length > 0)
+    // 长词优先，避免「发票」把「发票抬头」切碎
+    .sort((a, b) => b.length - a.length);
+
+  if (list.length === 0) return escaped;
+
+  const pattern = list.map((token) => token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+  return escaped.replace(new RegExp(`(${pattern})`, "gi"), "<mark>$1</mark>");
+}
+
+/**
+ * 最近搜索：点一下直接重跑，省得重打一遍。
+ * @param {string[]} history
+ * @returns {string}
+ */
+export function renderHistory(history) {
+  const list = Array.isArray(history) ? history.filter((item) => typeof item === "string" && item) : [];
+  if (list.length === 0) return "";
+
+  const chips = list
+    .map((query) => `<button class="chip history-chip" data-history="${escapeHtml(query)}">${escapeHtml(query)}</button>`)
+    .join("");
+
+  return `<div class="history" aria-label="最近搜索">
+  <span class="history-label">最近</span>
+  ${chips}
+  <button class="chip history-clear" data-history-clear="1" title="清空最近搜索">清空</button>
+</div>`;
 }
 
 /**

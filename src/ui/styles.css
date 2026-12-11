@@ -536,6 +536,28 @@ code {
 
 .ai-empty { margin: 0; color: var(--muted); font-size: 12px; }
 
+/* 命中词高亮：让"为什么命中"一眼可见 */
+mark {
+  padding: 0 2px;
+  border-radius: 3px;
+  background: #1d3348;
+  color: #9ad8ff;
+  font-weight: 600;
+}
+
+/* 最近搜索 */
+.history {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+
+.history-label { color: var(--muted); font-size: 11px; }
+
+.history-clear { color: var(--muted); }
+
 /* 内置浏览器提示条 */
 .inapp-banner {
   margin: 0 0 14px;

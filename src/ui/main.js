@@ -19,6 +19,8 @@ import {
   planBatches,
   hashFileStream,
   detectInAppBrowser,
+  addHistory,
+  normalizeHistory,
 } from "../core/index.js";
 import { SAMPLE_FILES } from "../core/sample.js";
 import { classify } from "../core/rules.js";
@@ -35,6 +37,7 @@ import {
   duplicateHint,
   renderReplay,
   renderProviders,
+  renderHistory,
 } from "./view.js";
 import { pickDirectory, supportsDirectoryPicker, filesFromInput, isMobileBrowser } from "./adapters.js";
 import { nextIndex, clampIndex } from "./keys.js";
@@ -70,6 +73,8 @@ const state = {
   aiNote: "",
   // 当前选中的服务商预设（只影响界面高亮）
   aiProvider: null,
+  // 最近搜索（存在本机）
+  history: [],
   // 上一次「真正扫描出来」的清单，用来算增量（示例数据不算扫描基线）
   scanBase: null,
 };
@@ -314,6 +319,14 @@ async function runSearch(query, options = {}) {
 
   const result = search(state.files, query, { ...options, contents: state.contents, aiParsed });
   state.result = result;
+
+  // 记录最近搜索（只在真的搜到东西时记，避免堆积无效查询）
+  if (result.results.length > 0) {
+    state.history = addHistory(state.history, query);
+    saveHistory(state.history);
+    renderHistorySlot();
+  }
+
   setNote(result.note ?? "");
   renderAssist();
   renderReplayPanel();
@@ -446,6 +459,32 @@ function selectActive() {
 
 const RULES_KEY = "jiili-rules";
 const AI_KEY = "jiili-ai";
+const HISTORY_KEY = "jiili-history";
+
+/** 读取最近搜索（脏数据一律清洗掉） */
+function loadHistory() {
+  try {
+    if (typeof localStorage === "undefined") return [];
+    return normalizeHistory(JSON.parse(localStorage.getItem(HISTORY_KEY) ?? "[]"));
+  } catch {
+    return [];
+  }
+}
+
+function saveHistory(list) {
+  try {
+    if (typeof localStorage === "undefined") return;
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(list));
+  } catch {
+    /* 存不下就算了 */
+  }
+}
+
+function renderHistorySlot() {
+  const slot = $("history");
+  if (!slot) return;
+  slot.innerHTML = renderHistory(state.history ?? []);
+}
 
 const DEFAULT_AI = { baseUrl: "", model: "", apiKey: "", enabled: false };
 
@@ -656,6 +695,7 @@ function showInAppNotice() {
 function boot() {
   // 先把上次保存的自定义规则与智能解析配置装回去，再渲染首屏
   state.ai = loadAiConfig();
+  state.history = loadHistory();
   const storedRules = readStoredRules();
   if (storedRules) {
     const { rules } = parseRules(storedRules);
@@ -767,6 +807,23 @@ function boot() {
   });
 
   document.addEventListener("click", (event) => {
+    // 清空最近搜索
+    if (event.target.closest("[data-history-clear]")) {
+      state.history = [];
+      saveHistory([]);
+      renderHistorySlot();
+      return;
+    }
+
+    // 点最近搜索：直接重跑
+    const recent = event.target.closest("[data-history]");
+    if (recent) {
+      const query = recent.getAttribute("data-history") ?? "";
+      $("q").value = query;
+      runSearch(query);
+      return;
+    }
+
     // 「放宽 X」：本次先不管这个约束，不改写用户的查询文本
     const relax = event.target.closest("[data-relax]");
     if (relax) {
@@ -904,6 +961,7 @@ function boot() {
 
   configurePicker();
   showInAppNotice();
+  renderHistorySlot();
 
   // 注册 Service Worker：让每次打开都先向网络要最新版（离线时回落到缓存）。
   // 只在支持且是安全上下文时尝试，失败不影响页面使用。

@@ -35,6 +35,39 @@ function toVector(tokens) {
   return vector;
 }
 
+/**
+ * 文档频率：有多少个文件出现过这个词。
+ * 用来给「人人都有的词」降权，给「罕见的词」升权。
+ */
+function documentFrequency(list) {
+  const df = new Map();
+  for (const file of list) {
+    for (const token of new Set(tokensOf(file))) {
+      df.set(token, (df.get(token) ?? 0) + 1);
+    }
+  }
+  return df;
+}
+
+/**
+ * 平滑 IDF：log(1 + N / df)。
+ * 不直接用 log(N/df) 是因为只有 2 个文件时它会退化成 0/1 的硬分界。
+ */
+function idfOf(df, total) {
+  return Math.log(1 + total / Math.max(1, df));
+}
+
+/** 按 IDF 给词频加权：常见词（如「文件」「下载」）权重被压下去 */
+function weightedVector(vector, df, total) {
+  const weighted = new Map();
+  for (const [token, count] of vector) {
+    const weight = idfOf(df.get(token) ?? 1, total);
+    const value = count * weight;
+    if (value > 0) weighted.set(token, value);
+  }
+  return weighted;
+}
+
 function norm(vector) {
   let sum = 0;
   for (const value of vector.values()) sum += value * value;
@@ -65,18 +98,29 @@ export function findSimilar(files, target, options = {}) {
   const list = Array.isArray(files) ? files : [];
   if (!target || !Array.isArray(list) || list.length === 0) return [];
 
-  const targetVector = toVector(tokensOf(target));
-  if (targetVector.size === 0) return [];
+  const targetTokens = tokensOf(target);
+  const targetRaw = toVector(targetTokens);
+  if (targetRaw.size === 0) return [];
+
+  // 全库文档频率：让「常见词」不再主导相似度
+  const df = documentFrequency(list);
+  const total = Math.max(1, list.length);
+  const targetVector = weightedVector(targetRaw, df, total);
 
   const scored = [];
   for (const file of list) {
     if (!file || file.id === target.id) continue;
 
-    const vector = toVector(tokensOf(file));
+    const raw = toVector(tokensOf(file));
+    const vector = weightedVector(raw, df, total);
     const score = cosine(targetVector, vector);
     if (score <= 0) continue;
 
-    const sharedTokens = [...targetVector.keys()].filter((token) => vector.has(token));
+    // 共同词也按 IDF 从高到低排：先展示"最有辨识度"的共同点
+    const sharedTokens = [...targetRaw.keys()]
+      .filter((token) => raw.has(token))
+      .sort((a, b) => idfOf(df.get(b) ?? 1, total) - idfOf(df.get(a) ?? 1, total));
+
     scored.push({ file, score, sharedTokens });
   }
 

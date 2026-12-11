@@ -16,3 +16,4 @@ export { PROVIDERS, filterProviders, getProvider } from "./providers.js";
 export { planBatches } from "./batch.js";
 export { hashFileStream, DEFAULT_CHUNK, MAX_HASH_BYTES } from "./hash.js";
 export { detectInAppBrowser } from "./env.js";
+export { addHistory, normalizeHistory, HISTORY_LIMIT } from "./history.js";
