@@ -24,7 +24,8 @@
     <section class="toolbar">
       <input id="q" type="search" placeholder="试试：去年的发票 / 大于100MB的视频 / 工资流水" autocomplete="off" />
       <button id="btn-search" class="primary">检索</button>
-      <button id="btn-pick">选择本地目录…</button>
+      <button id="btn-pick">选择文件（多选）</button>
+      <button id="btn-pick-dir" hidden>选文件夹…</button>
       <button id="btn-more" class="only-narrow" aria-expanded="false">更多</button>
 
       <div id="more-panel" class="toolbar-extra">
@@ -37,7 +38,8 @@
         <button id="btn-ai">智能解析</button>
       </div>
 
-      <input id="dir-input" type="file" webkitdirectory multiple hidden />
+      <input id="file-input" type="file" multiple hidden />
+      <input id="dir-input" type="file" webkitdirectory hidden />
     </section>
 
     <section id="assist" class="assist-slot"></section>

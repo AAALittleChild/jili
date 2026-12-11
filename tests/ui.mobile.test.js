@@ -64,7 +64,14 @@ globalThis.document = {
   addEventListener() {},
   createElement: () => new FakeElement("created"),
 };
-globalThis.window = {};
+// 关键场景：Android Chrome 会「声称」支持 showDirectoryPicker，但实际调不通
+let showDirectoryPickerCalls = 0;
+globalThis.window = {
+  showDirectoryPicker: async () => {
+    showDirectoryPickerCalls += 1;
+    throw new Error("真实的 Android Chrome 到这里会失败");
+  },
+};
 
 // 模拟 Android Chrome：有 navigator.userAgent，没有 showDirectoryPicker
 Object.defineProperty(globalThis, "navigator", {
@@ -89,16 +96,26 @@ function test(name, fn) {
   }
 }
 
-test("手机上不再假装能「选文件夹」：按钮文案改为多选文件", () => {
+test("主按钮文案说明是「多选文件」", () => {
   const label = getById("btn-pick").textContent;
   assert.ok(label.includes("文件"), `文案应说明是选文件，实际「${label}」`);
-  assert.ok(!label.includes("目录"), "不该再写「目录」，手机做不到");
+  assert.ok(!label.includes("目录"), "主入口不该再写「目录」");
 });
 
-test("手机上移除 webkitdirectory，改成 multiple", () => {
-  const input = getById("dir-input");
-  assert.equal(input.hasAttribute("webkitdirectory"), false, "应移除 webkitdirectory");
-  assert.equal(input.getAttribute("multiple"), "", "应保留多选");
+test("主入口是多选文件：点它触发 file-input，不碰 showDirectoryPicker", () => {
+  const fileInput = getById("file-input");
+  let clicked = false;
+  fileInput.click = () => {
+    clicked = true;
+  };
+
+  getById("btn-pick").handlers.click[0]();
+  assert.equal(clicked, true, "应触发多选文件输入框");
+  assert.equal(showDirectoryPickerCalls, 0, "即使浏览器声称支持，也不该走目录选择");
+});
+
+test("手机上「选文件夹」入口被隐藏（避免点了没反应）", () => {
+  assert.equal(getById("btn-pick-dir").hidden, true, "手机上不该露出选文件夹");
 });
 
 test("「更多」面板默认可开合", () => {
@@ -113,17 +130,6 @@ test("「更多」面板默认可开合", () => {
 
   more.handlers.click[0]();
   assert.equal(panel.classList.contains("is-open"), false, "再点应收起");
-});
-
-test("手机点「选择文件」会触发文件输入框", () => {
-  const input = getById("dir-input");
-  let clicked = false;
-  input.click = () => {
-    clicked = true;
-  };
-
-  getById("btn-pick").handlers.click[0]();
-  assert.equal(clicked, true, "应触发隐藏的 file input");
 });
 
 console.log(`\n${pass} passed, ${failures.length} failed`);

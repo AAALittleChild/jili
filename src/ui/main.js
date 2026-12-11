@@ -533,26 +533,23 @@ async function runContentIndex() {
 }
 
 /**
- * 按平台能力调整「选择目录」入口。
- * 手机浏览器既没有 showDirectoryPicker，也不认 webkitdirectory——
- * 只能退化成多选文件，并把按钮文案改成实话。
+ * 选择入口的平台策略（不再依赖 UA 判断，避免被"桌面版 UA"骗到）：
+ *  - 主按钮「选择文件（多选）」：永远走 <input type=file multiple>，手机桌面都能用
+ *  - 次按钮「选文件夹…」：只在真的支持 showDirectoryPicker 的桌面浏览器上出现
  */
 function configurePicker() {
-  const input = $("dir-input");
-  const button = $("btn-pick");
-  if (!input || !button) return;
+  const dirButton = $("btn-pick-dir");
+  const fileButton = $("btn-pick");
 
-  if (supportsDirectoryPicker()) return;
-
-  if (isMobileBrowser()) {
-    input.removeAttribute?.("webkitdirectory");
-    input.setAttribute?.("multiple", "");
-    button.textContent = "选择文件（多选）";
-    button.title = "手机浏览器不支持选择整个文件夹，请多选文件";
-    return;
+  if (fileButton) {
+    fileButton.textContent = "选择文件（多选）";
+    fileButton.title = "手机 / 桌面都能用；需要保留目录结构时用「选文件夹」";
   }
 
-  button.textContent = "选择文件夹…";
+  // 「选文件夹」只在桌面 Chrome/Edge 出现，避免手机点了没反应
+  if (dirButton) {
+    dirButton.hidden = !(supportsDirectoryPicker() && !isMobileBrowser());
+  }
 }
 
 function boot() {
@@ -588,9 +585,13 @@ function boot() {
     render();
   });
 
-  $("btn-pick").addEventListener("click", async () => {
-    // 不支持 File System Access 时（比如 Android Chrome），退回 <input webkitdirectory>。
-    // 两条路的产出形状一致，所以内核与渲染都不用改。
+  // 主入口：多选文件（手机 / 桌面都可靠）
+  $("btn-pick").addEventListener("click", () => {
+    $("file-input").click();
+  });
+
+  // 次入口：整个文件夹（仅桌面 Chrome/Edge 出现）
+  $("btn-pick-dir").addEventListener("click", async () => {
     if (!supportsDirectoryPicker()) {
       $("dir-input").click();
       return;
@@ -606,6 +607,13 @@ function boot() {
           : `读取目录失败：${message}`,
       );
     }
+  });
+
+  $("file-input").addEventListener("change", async (event) => {
+    const picked = event.target.files;
+    if (!picked || picked.length === 0) return;
+    const { files, truncated, blobs } = filesFromInput(picked);
+    await applyScan(files, "本地文件 · 多选", truncated, blobs);
   });
 
   $("dir-input").addEventListener("change", async (event) => {
