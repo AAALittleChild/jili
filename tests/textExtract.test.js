@@ -135,5 +135,12 @@ await test("zip 解析：坏数据不抛错，返回空表", async () => {
   assert.equal(entries.size, 0);
 });
 
+await test("旧版 .doc：走粗提取，能捞到中文", async () => {
+  const bytes = new Uint8Array(Buffer.from("房屋租赁合同", "utf16le"));
+  const result = await extractTextFromBytes(bytes, "老合同.doc");
+  assert.equal(result.kind, "doc", `实际 ${result.kind}`);
+  assert.ok(result.text.includes("房屋租赁合同"), `实际「${result.text}」`);
+});
+
 console.log(`\n${pass} passed, ${failures.length} failed`);
 if (failures.length > 0) process.exit(1);

@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 界面装配：只负责「读事件 → 调内核 → 用 view 渲染」。
  * 没有框架，没有构建步骤，浏览器直接跑 ES 模块。
  */
@@ -65,6 +65,8 @@ const state = {
   showReplay: false,
   // 文件 id → 正文（只在内存里，不落盘、不上传）
   contents: new Map(),
+  // 已处理过的文件 id：支持断点续抽，不必每次从头发读
+  contentDone: new Set(),
   // 报告要复用的一次计算结果（避免导出时重复跑）
   timeline: null,
   duplicates: null,
@@ -213,6 +215,12 @@ function renderProviderList(query = "") {
 }
 
 /** 展开/收起按钮的无障碍状态：屏幕阅读器靠它知道面板是开是关 */
+/** 面板打开后把焦点移到第一个可操作元素，键盘用户不必再 Tab 一圈 */
+function focusFirst(panel) {
+  const target = panel?.querySelector?.("input, textarea, button");
+  target?.focus?.();
+}
+
 function setExpanded(buttonId, expanded) {
   const button = $(buttonId);
   if (button) button.setAttribute?.("aria-expanded", String(Boolean(expanded)));
@@ -224,6 +232,7 @@ function toggleAiPanel() {
   panel.hidden = !panel.hidden;
   setExpanded("btn-ai", !panel.hidden);
   if (panel.hidden) return;
+  focusFirst(panel);
 
   $("ai-base").value = state.ai.baseUrl ?? "";
   $("ai-model").value = state.ai.model ?? "";
@@ -258,6 +267,7 @@ function toggleHelpPanel() {
   if (!panel) return;
   panel.hidden = !panel.hidden;
   setExpanded("btn-help", !panel.hidden);
+  focusFirst(panel);
   if (!panel.hidden) {
     const slot = $("help-version");
     if (slot) slot.textContent = `v${VERSION}`;
@@ -406,6 +416,7 @@ async function applyScan(files, source, truncated, blobs) {
   state.result = null;
   state.blobs = blobs instanceof Map ? blobs : new Map();
   state.contents = new Map();
+  state.contentDone = new Set();
   state.duplicates = null;
   state.similar = null;
   state.selected = null;
@@ -548,6 +559,7 @@ function toggleRulesPanel() {
     $("rules-text").value = readStoredRules();
     showRuleErrors([]);
   }
+  focusFirst(panel);
 }
 
 function saveRules() {
@@ -596,25 +608,37 @@ async function runContentIndex() {
     return;
   }
 
-  const contents = new Map();
+  // 断点续抽：已经处理过的文件不再重复读
+  const done = state.contentDone instanceof Set ? state.contentDone : new Set();
+  const candidates = state.files.filter((file) => state.blobs.has(file.id));
+  const pending = candidates.filter((file) => !done.has(file.id));
+
+  if (pending.length === 0) {
+    setNote(`这 ${candidates.length} 个文件都已处理过；重新选择目录可重抽。`);
+    return;
+  }
+
+  const contents = new Map(state.contents ?? []);
   let ok = 0;
   let unsupported = 0;
   let failed = 0;
+  let rough = 0;
 
-  const candidates = state.files.filter((file) => state.blobs.has(file.id));
-  const plan = planBatches(candidates.length, CONTENT_BATCH, MAX_CONTENT_FILES);
+  const plan = planBatches(pending.length, CONTENT_BATCH, MAX_CONTENT_FILES);
   let processed = 0;
 
   for (const [start, end] of plan.batches) {
     for (let index = start; index < end; index += 1) {
-      const file = candidates[index];
+      const file = pending[index];
       const blob = state.blobs.get(file.id);
       if (!blob || typeof blob.arrayBuffer !== "function") {
         failed += 1;
+        done.add(file.id);
         continue;
       }
       if (blob.size > MAX_CONTENT_BYTES) {
         unsupported += 1;
+        done.add(file.id);
         continue;
       }
 
@@ -625,15 +649,17 @@ async function runContentIndex() {
           // PDF 解析器按需加载：没有 PDF 就不会下载这 1.8MB
           pdfExtract: extractPdfFromBrowser,
         });
-        if (result.kind === "text" || result.kind === "ooxml" || result.kind === "pdf") {
+        if (result.kind === "text" || result.kind === "ooxml" || result.kind === "pdf" || result.kind === "doc") {
           contents.set(file.id, result.text);
           ok += 1;
+          if (result.kind === "doc") rough += 1;
         } else {
           unsupported += 1;
         }
       } catch {
         failed += 1;
       }
+      done.add(file.id);
     }
 
     processed = end;
@@ -643,10 +669,13 @@ async function runContentIndex() {
   }
 
   state.contents = contents;
-  const bits = [`已抽取 ${ok} 个文件的正文`];
-  if (unsupported > 0) bits.push(`${unsupported} 个不支持（PDF/无文本等）`);
+  state.contentDone = done;
+  const remaining = candidates.length - done.size;
+  const bits = [`已抽取 ${contents.size} 个文件的正文（本次新增 ${ok} 个）`];
+  if (unsupported > 0) bits.push(`${unsupported} 个不支持（无文本/扫描件等）`);
   if (failed > 0) bits.push(`${failed} 个读取失败`);
-  if (plan.deferred > 0) bits.push(`还有 ${plan.deferred} 个未处理（单次上限 ${MAX_CONTENT_FILES}）`);
+  if (rough > 0) bits.push(`其中 ${rough} 个是旧版 .doc/.xls 粗提取，可能有遗漏`);
+  if (remaining > 0) bits.push(`还有 ${remaining} 个未处理，再点一次「抽正文」会接着抽`);
   bits.push("正文只在内存中，不上传");
 
   setNote(bits.join(" · "));
@@ -722,6 +751,7 @@ function boot() {
     state.suggestion = null;
     state.blobs = new Map();
     state.contents = new Map();
+    state.contentDone = new Set();
     state.duplicates = null;
     state.similar = null;
     state.activeIndex = -1;
@@ -904,6 +934,16 @@ function boot() {
       if (length === 0) return;
       event.preventDefault?.();
       state.activeIndex = nextIndex(state.activeIndex, key === "ArrowDown" ? 1 : -1, length);
+      renderPanes();
+      return;
+    }
+
+    // Home / End：跳到第一个 / 最后一个
+    if ((key === "Home" || key === "End") && !typing) {
+      const length = visibleItems().length;
+      if (length === 0) return;
+      event.preventDefault?.();
+      state.activeIndex = key === "Home" ? 0 : length - 1;
       renderPanes();
       return;
     }

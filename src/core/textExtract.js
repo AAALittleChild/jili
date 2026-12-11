@@ -9,6 +9,8 @@
  *  - 只做本地文本化，不产生任何网络请求。
  */
 
+import { extractLegacyDocText } from "./legacyDoc.js";
+
 const TEXT_EXTENSIONS = new Set([
   "txt", "md", "markdown", "csv", "tsv", "json", "xml", "html", "htm",
   "js", "mjs", "ts", "css", "py", "java", "c", "h", "yml", "yaml", "log", "ini", "conf",
@@ -149,6 +151,9 @@ export async function extractTextFromBytes(bytes, name, options = {}) {
     // 幻灯片可能很多，限制前 40 个，避免超大文件拖慢
     raw = parts.slice(0, 40).map((part) => stripMarkup(decodeText(entries.get(part)))).join(" ");
     kind = "ooxml";
+  } else if (ext === "doc" || ext === "xls") {
+    // 旧版 Office：二进制格式，只能粗提取（会漏字，也可能有噪音）
+    return extractLegacyDocText(data, { maxChars });
   } else if (ext === "pdf") {
     if (typeof options.pdfExtract === "function") {
       const result = await options.pdfExtract(data);

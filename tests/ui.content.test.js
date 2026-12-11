@@ -137,5 +137,24 @@ await test("超过单次上限时如实报告剩余数量", async () => {
   assert.ok(note.includes("100 个未处理"), `应报告剩余 100，实际 ${note}`);
 });
 
+await test("再点一次「抽正文」会接着抽剩下的（断点续抽）", async () => {
+  // 上一条用例已经处理了 1500 个，剩下 100 个
+  getById("btn-content").handlers.click[0]();
+  await tick(800);
+
+  const note = getById("note").textContent;
+  assert.ok(note.includes("已抽取 1600"), `应累计到 1600，实际 ${note}`);
+  assert.ok(!note.includes("未处理"), `不该再有剩余，实际 ${note}`);
+  assert.ok(note.includes("本次新增 100"), `这一次应只新增 100 个，实际 ${note}`);
+});
+
+await test("全部处理过之后再点，如实说明而不是重头再读", async () => {
+  getById("btn-content").handlers.click[0]();
+  await tick(80);
+
+  const note = getById("note").textContent;
+  assert.ok(note.includes("都已处理过"), `应说明无需重复处理，实际 ${note}`);
+});
+
 console.log(`\n${pass} passed, ${failures.length} failed`);
 if (failures.length > 0) process.exit(1);

@@ -362,6 +362,16 @@ export function renderReportHtml({
   ul.sim li span { color:var(--accent); margin-left:8px; font-variant-numeric:tabular-nums; }
   ul.sim li em { display:block; color:var(--muted); font-size:12px; font-style:normal; margin-top:2px; }
   footer { margin-top:28px; color:var(--muted); font-size:12px; border-top:1px solid var(--line); padding-top:12px; }
+  .print-hint { margin:16px 0 0; color:var(--muted); font-size:12px; }
+  @media print {
+    body { background:#fff; color:#111; padding:0; }
+    h1, .sub, .meta, td, th, section h2, .year b, ul.sim li b { color:#111; }
+    .meta, .stat, .year { background:#f6f7f9; border-color:#ddd; }
+    .stat b { color:#111; }
+    .badge { border:1px solid currentColor; }
+    footer, .none, .print-hint { color:#555; }
+    @page { margin: 14mm; }
+  }
 </style>
 </head>
 <body>
@@ -391,6 +401,8 @@ ${rows}
 </table>
 
 ${renderReportExtrasHtml({ timeline, duplicates, similar })}
+
+<p class="print-hint">需要 PDF 版本时，用浏览器打印（Ctrl / Cmd + P）→ 目标选「另存为 PDF」，版式已适配打印。</p>
 
 <footer>内核：归一化 → 分词 → 同义扩展 → 规则召回 → BM25 → 属性过滤 → 融合排序。每一条结果都可追溯。</footer>
 </body>
