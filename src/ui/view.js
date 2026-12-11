@@ -765,6 +765,55 @@ export function renderCompare(a, b, weights = { lexical: 0.65, rule: 0.25, attr:
 }
 
 /**
+ * 扫描诊断：把「为什么和系统看到的数量不一样」变成可核对的事实。
+ * 这里不猜原因，只给明细 + 浏览器API的已知限制，让用户自己对齐。
+ * @param {object[]} files
+ * @param {{source?:string, truncated?:boolean, scannedAt?:number}|null} meta
+ * @param {{name:string, count:number}[]} [counts] 预计算的顶层目录计数
+ * @returns {string}
+ */
+export function renderScanDiagnostics(files, meta, counts) {
+  const list = Array.isArray(files) ? files : [];
+  if (list.length === 0) return "";
+  const rows = (Array.isArray(counts) ? counts : []).length
+    ? counts
+    : Object.entries(
+        list.reduce((map, file) => {
+          const name = file.location || "根目录";
+          map[name] = (map[name] ?? 0) + 1;
+          return map;
+        }, {}),
+      )
+        .map(([name, count]) => ({ name, count }))
+        .sort((a, b) => b.count - a.count);
+
+  const bars = rows
+    .map(
+      (row) =>
+        `<div class="diag-row"><span>${escapeHtml(row.name)}</span><b>${row.count}</b></div>`,
+    )
+    .join("");
+
+  const skipped = Array.isArray(meta?.skipped) ? meta.skipped : [];
+  const skipHtml = skipped.length
+    ? `<p class="assist-hint">有 ${skipped.length} 个条目读不了，已跳过（扫描不因此中断）：</p>
+       <div class="diag-skips">${skipped
+         .slice(0, 10)
+         .map(
+           (item) =>
+             `<div class="diag-row"><span>${escapeHtml(item.path)} <small>${escapeHtml(item.kind)}</small></span><span class="diag-reason">${escapeHtml(item.message)}</span></div>`,
+         )
+         .join("")}</div>${skipped.length > 10 ? `<p class="assist-hint">其余 ${skipped.length - 10} 条未展开。</p>` : ""}`
+    : "";
+
+  return `<h4>扫描诊断 <small>共 ${list.length} 个文件</small></h4>
+    <p class="assist-hint">来源：${escapeHtml(meta?.source ?? "本次扫描")} · 截断：${meta?.truncated ? "是（超过 5000，已停止继续读取）" : "否"}</p>
+    <div class="diag-rows">${bars}</div>
+    ${skipHtml}
+    <p class="assist-hint">上面是迹理实际读到的顶层目录分布。若与系统资源管理器不一致，可逐目录核对；浏览器 File System Access API 只暴露它授权可见的文件，隐藏/系统项与无权限项不会出现在清单里。</p>`;
+}
+
+/**
  * 时间轴：顶部是年份选择栏，下面固定 12 个月槽位。
  *
  * 设计取舍：

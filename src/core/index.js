@@ -13,6 +13,7 @@ export {
   emptyFilters,
   hasFilters,
   filesToCsv,
+  countByLocation,
   toCsv,
   SORT_LABELS,
   LEVEL_ORDER,

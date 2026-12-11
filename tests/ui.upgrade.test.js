@@ -34,6 +34,7 @@ import {
   renderFilterBar,
   renderOverview,
   renderCompare,
+  renderScanDiagnostics,
 } from "../src/ui/view.js";
 import {
   applyFilters,
@@ -43,6 +44,7 @@ import {
   hasFilters,
   filesToCsv,
   toCsv,
+  countByLocation,
 } from "../src/core/listView.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -311,6 +313,33 @@ test("对比：给出分项差值，且只折算已有分项", () => {
   assert.ok(html.includes("总分"));
   assert.ok(html.includes("不额外算新指标"), "必须说明没有引入新指标");
   assert.ok(renderCompare(null, null).includes("勾两条结果"));
+});
+
+// ---------------------------------------------------------------- 扫描诊断
+
+test("扫描诊断：按顶层目录计数，与读取顺序无关", () => {
+  const rows = countByLocation(SAMPLE_FILES);
+  assert.equal(rows.reduce((sum, row) => sum + row.count, 0), SAMPLE_FILES.length);
+  assert.deepEqual(
+    rows.map((row) => row.count),
+    [...rows.map((row) => row.count)].sort((a, b) => b - a),
+  );
+});
+
+test("扫描诊断：如实写出截断状态，不猜原因", () => {
+  const html = renderScanDiagnostics(SAMPLE_FILES, { source: "本地目录 · 学习", truncated: false }, countByLocation(SAMPLE_FILES));
+  assert.ok(html.includes("本地目录 · 学习"));
+  assert.ok(html.includes("截断：否"));
+  assert.ok(html.includes("浏览器 File System Access API"));
+  const truncated = renderScanDiagnostics(SAMPLE_FILES, { truncated: true }, countByLocation(SAMPLE_FILES));
+  assert.ok(truncated.includes("截断：是"));
+  const withSkips = renderScanDiagnostics(
+    SAMPLE_FILES,
+    { skipped: [{ path: "坏文件.txt", kind: "file", message: "底层文件系统状态异常" }] },
+    countByLocation(SAMPLE_FILES),
+  );
+  assert.ok(withSkips.includes("已跳过"));
+  assert.ok(withSkips.includes("坏文件.txt"));
 });
 
 // ---------------------------------------------------------------- Worker

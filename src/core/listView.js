@@ -101,6 +101,22 @@ export function describeFilters(filters) {
   return bits.join(" · ");
 }
 
+/**
+ * 按顶层目录统计扫描结果，用来和系统的文件数对账。
+ * @param {object[]} files
+ * @returns {{name:string, count:number}[]}
+ */
+export function countByLocation(files) {
+  const map = new Map();
+  for (const file of Array.isArray(files) ? files : []) {
+    const name = file.location || "根目录";
+    map.set(name, (map.get(name) ?? 0) + 1);
+  }
+  return [...map.entries()]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "zh"));
+}
+
 /** CSV 单元格转义：逗号、引号、换行都要包起来 */
 function cell(value) {
   const text = value === null || value === undefined ? "" : String(value);

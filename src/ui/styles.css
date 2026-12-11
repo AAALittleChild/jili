@@ -415,6 +415,7 @@ body.panel-mode #advice,
 body.panel-mode .panes,
 body.panel-mode #timeline,
 body.panel-mode #lexicon,
+body.panel-mode #scan-diag,
 body.panel-mode #duplicates { display: none !important; }
 
 .panes {
@@ -951,6 +952,34 @@ mark {
 .timeline-slot:empty { display: none; }
 
 /* 索引可视化：默认折叠，展开才占空间 */
+
+/* 扫描诊断：折叠面板，只在数量对不上时才需要展开 */
+.diag-slot {
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  padding: 10px 16px;
+}
+
+.diag-slot summary { cursor: pointer; font-size: 13px; font-weight: 600; }
+.diag-slot summary small { color: var(--muted); font-weight: 400; margin-left: 8px; }
+.diag-slot[open] summary { margin-bottom: 10px; }
+
+.diag-rows { display: grid; gap: 4px; margin: 10px 0; }
+
+.diag-skips { display: grid; gap: 4px; margin-bottom: 10px; }
+.diag-reason { color: var(--muted); font-size: 11px; max-width: 60%; text-align: right; }
+
+.diag-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  font-size: 13px;
+}
+
 .lexicon-slot {
   margin-top: 16px;
   border: 1px solid var(--line);

@@ -13,6 +13,7 @@ import {
   emptyFilters,
   hasFilters,
   filesToCsv,
+  countByLocation,
   findDuplicates,
   findSimilar,
   buildAdvice,
@@ -50,6 +51,7 @@ import {
   renderFilterBar,
   renderOverview,
   renderCompare,
+  renderScanDiagnostics,
   duplicateHint,
   renderReplay,
   renderProviders,
@@ -85,6 +87,8 @@ const state = {
   sort: "score",
   // 对比槽位：最多两个文件 id
   compare: [],
+  // 扫描时被跳过的条目（权限/云盘占位/文件系统异常），如实展示
+  scanSkipped: [],
   // 是否展开「检索过程」
   showReplay: false,
   // 文件 id → 正文（只在内存里，不落盘、不上传）
@@ -240,6 +244,7 @@ function derived() {
       advice: state.files.length > 0 ? buildAdvice(state.files) : null,
       lexicon: state.files.length > 0 ? buildLexicon(state.files) : null,
       filterCounts: countForFilters(state.files),
+      locationCounts: countByLocation(state.files),
     };
   }
   return derivedCache;
@@ -260,6 +265,10 @@ function render() {
   if (lexiconSlot) {
     state.lexicon = view.lexicon;
     lexiconSlot.innerHTML = view.lexicon ? renderLexicon(view.lexicon) : "";
+  }
+  const diagSlot = $("scan-diag-body");
+  if (diagSlot) {
+    diagSlot.innerHTML = renderScanDiagnostics(state.files, { ...state, skipped: state.scanSkipped }, view.locationCounts);
   }
   const timelineSlot = $("timeline");
   if (timelineSlot) {
@@ -653,7 +662,7 @@ async function runDuplicateCheck() {
  * @param {boolean} truncated
  * @param {Map<string,File>} [blobs] 本次扫描拿到的 File 句柄（仅内存，用于内容哈希）
  */
-async function applyScan(files, source, truncated, blobs) {
+async function applyScan(files, source, truncated, blobs, skipped = []) {
   const diff = state.scanBase ? diffScans(state.scanBase, files) : null;
 
   state.files = files;
@@ -668,10 +677,14 @@ async function applyScan(files, source, truncated, blobs) {
   state.activeIndex = -1;
   state.listLimit = 200;
   state.adviceFilter = null;
+  state.scanSkipped = Array.isArray(skipped) ? skipped : [];
   state.scanBase = files;
 
   const bits = [];
   if (truncated) bits.push("文件超过 5000 个，已截断");
+  if (state.scanSkipped.length > 0) {
+    bits.push(`${state.scanSkipped.length} 个条目读不了已跳过（点「扫描诊断」看明细）`);
+  }
   bits.push(
     diff
       ? `新增 ${diff.added} · 变更 ${diff.changed} · 移除 ${diff.removed}`
@@ -1135,14 +1148,14 @@ function boot() {
       return;
     }
     try {
-      const { files, truncated, source, blobs } = await pickDirectory();
-      await applyScan(files, `本地目录 · ${source}`, truncated, blobs);
+      const { files, truncated, source, blobs, skipped } = await pickDirectory();
+      await applyScan(files, `本地目录 · ${source}`, truncated, blobs, skipped);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       setNote(
         message.includes("abort") || message.includes("Abort")
           ? "已取消选择目录，示例数据仍可正常演示。"
-          : `读取目录失败：${message}`,
+          : `读取目录失败：${message}。可换 Chrome/Edge 重试；若目录在网盘或受保护位置，先复制到本地磁盘再扫。`,
       );
     }
   });
