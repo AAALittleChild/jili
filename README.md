@@ -2,6 +2,8 @@
 
 **在线体验：[aaalittlechild.github.io/jili](https://aaalittlechild.github.io/jili/)** ｜ 零依赖、无构建、断网可跑
 
+[![test](https://github.com/AAALittleChild/jili/actions/workflows/test.yml/badge.svg)](https://github.com/AAALittleChild/jili/actions/workflows/test.yml)
+
 **可解释的本地文件隐私检索。** 给它一个自然语言查询，它不只给你结果，还告诉你每一条为什么被排在那里。
 
 > 定位很窄：不做云、不做同步、不删除也不加密你的文件。它只回答一个问题——
