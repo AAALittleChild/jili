@@ -1,4 +1,7 @@
 :root {
+  /* 告诉浏览器：本页是深色主题，表单控件与滚动条按深色渲染 */
+  color-scheme: dark;
+
   --bg: #0b0f16;
   --panel: #141a24;
   --line: #253040;
@@ -13,14 +16,18 @@
 
 * { box-sizing: border-box; }
 
+html { background: var(--bg); }
+
 body {
   margin: 0;
   padding: 24px clamp(16px, 4vw, 48px) 40px;
-  background: radial-gradient(1200px 600px at 20% -10%, #16233a 0%, var(--bg) 60%);
+  background: var(--bg) radial-gradient(1200px 600px at 20% -10%, #16233a 0%, var(--bg) 60%);
   color: var(--text);
   font: 15px/1.6 "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   min-height: 100vh;
 }
+
+::placeholder { color: var(--muted); opacity: 1; }
 
 .top {
   display: flex;

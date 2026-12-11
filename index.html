@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
@@ -10,6 +10,14 @@
     <link rel="icon" type="image/svg+xml" href="./public/icon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="./public/icon-180.png" />
     <title>迹理 · 可解释的本地文件检索</title>
+    <meta name="color-scheme" content="dark" />
+    <!-- 内联兜底色：即使 styles.css 没加载成功，也是浅色字配深色底 -->
+    <style>
+      html { background: #0b0f16; color-scheme: dark; }
+      body { margin: 0; background: #0b0f16; color: #e6edf6; }
+      input, textarea, button { color: #e6edf6; }
+      input::placeholder, textarea::placeholder { color: #8b9bb0; opacity: 1; }
+    </style>
     <link rel="stylesheet" href="./src/ui/styles.css" />
   </head>
   <body>
