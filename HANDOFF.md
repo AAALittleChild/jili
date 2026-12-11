@@ -1,18 +1,21 @@
 # 迹理 · 交接状态
 
-最后更新：2026-12-10
+最后更新：2026-12-11
 
 ## 一句话进度
 
-**已上线并经真机浏览器验证。** https://aaalittlechild.github.io/jili/ 返回 200，全部模块以
-`application/javascript` 提供；InPrivate 窗口实测「去年的发票」只返回发票一条（精确性 bug 已修）。
-55 条断言全绿（19 内核 + 3 精确性 + 14 验收 + 7 视图 + 5 装配 + 7 适配器）。
+**路线图全部完成，已上线。** https://aaalittlechild.github.io/jili/ ，页脚显示 `v2026.12.11-1`。
+**183 条断言全绿**、16/16 模块可加载；评测：文件名基线 Recall@5 0.71 → 完整管线 1.00。
 
 ## 已完成
 
 | 模块 | 状态 | 证据 |
 |---|---|---|
 | 内核（分词/规则/BM25/检索/解释） | ✅ | `node tests/core.test.js` → 22 passed |
+| 时间轴（年份选择栏 + 12 槽位 + 开方缩放） | ✅ | `timeline.test.js` 9 + `view.test.js` 6 + `ui.timeline.test.js` 3 |
+| 自定义敏感规则（优先级 / 校验 / 本地保存） | ✅ | `view.test.js` 3 + `ui.rules.test.js` 5 |
+| 检索过程回放 | ✅ | `view.test.js` 2 + `ui.replay.test.js` 4 |
+| 评测表（Recall@5 / MRR） | ✅ | `metrics.test.js` 4 + `npm run evaluate` → [docs/EVALUATION.md](./docs/EVALUATION.md) |
 | 索引持久化 + 增量更新 | ✅ | `persist.test.js` 7 + `persist.idb.test.js` 4 + `ui.restore.test.js` 4（含变异验证：禁用 restore 会失败） |
 | 反事实解释 + 查询纠错 | ✅ | `assist.test.js` 12 + `ui.assist.test.js` 5（含变异验证：改坏选择器会失败） |
 | 时间轴（按年/月聚合，点柱即搜） | ✅ | `timeline.test.js` 9 + `ui.timeline.test.js` 3（含变异验证） |
