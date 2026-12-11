@@ -16,6 +16,8 @@ import {
   describeAiParsed,
   filterProviders,
   getProvider,
+  planBatches,
+  hashFileStream,
 } from "../core/index.js";
 import { SAMPLE_FILES } from "../core/sample.js";
 import { classify } from "../core/rules.js";
@@ -297,11 +299,20 @@ const MAX_HASH_BYTES = 64 * 1024 * 1024;
 async function contentHash(file) {
   const blob = state.blobs.get(file.id);
   if (!blob) throw new Error("缺少文件内容");
+
+  const digest = async (bytes) => new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+
+  // 分块读取：大文件不再整个塞进内存
+  if (typeof blob.slice === "function") {
+    return hashFileStream(blob, { digest });
+  }
+
+  // 兜底（极简环境没有 slice）：整读，并限制大小
   if (typeof blob.arrayBuffer !== "function") throw new Error("无法读取内容");
-  if (blob.size > MAX_HASH_BYTES) throw new Error("文件过大，已跳过");
-  const buffer = await blob.arrayBuffer();
-  const digest = await crypto.subtle.digest("SHA-256", buffer);
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  if (blob.size > 64 * 1024 * 1024) throw new Error("文件过大，已跳过");
+  return Array.from(await digest(new Uint8Array(await blob.arrayBuffer())), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
 }
 
 /** 查重复：只在有真实文件内容时可用 */
@@ -490,7 +501,8 @@ function clearRules() {
   render();
 }
 
-const MAX_CONTENT_FILES = 300;
+const MAX_CONTENT_FILES = 1500;
+const CONTENT_BATCH = 200;
 const MAX_CONTENT_BYTES = 8 * 1024 * 1024;
 
 /** 浏览器端的 deflate 解压（DecompressionStream 只有异步接口） */
@@ -510,45 +522,53 @@ async function runContentIndex() {
     return;
   }
 
-  setNote("正在抽取正文（本地解析，不上传）…");
   const contents = new Map();
   let ok = 0;
   let unsupported = 0;
   let failed = 0;
 
-  const targets = state.files.filter((file) => state.blobs.has(file.id)).slice(0, MAX_CONTENT_FILES);
+  const candidates = state.files.filter((file) => state.blobs.has(file.id));
+  const plan = planBatches(candidates.length, CONTENT_BATCH, MAX_CONTENT_FILES);
+  let processed = 0;
 
-  for (const file of targets) {
-    const blob = state.blobs.get(file.id);
-    if (!blob || typeof blob.arrayBuffer !== "function") {
-      failed += 1;
-      continue;
-    }
-    if (blob.size > MAX_CONTENT_BYTES) {
-      unsupported += 1;
-      continue;
-    }
-
-    try {
-      const bytes = new Uint8Array(await blob.arrayBuffer());
-      const result = await extractTextFromBytes(bytes, file.name, { inflateRaw: inflateRawBrowser });
-      if (result.kind === "text" || result.kind === "ooxml") {
-        contents.set(file.id, result.text);
-        ok += 1;
-      } else {
-        unsupported += 1;
+  for (const [start, end] of plan.batches) {
+    for (let index = start; index < end; index += 1) {
+      const file = candidates[index];
+      const blob = state.blobs.get(file.id);
+      if (!blob || typeof blob.arrayBuffer !== "function") {
+        failed += 1;
+        continue;
       }
-    } catch {
-      failed += 1;
+      if (blob.size > MAX_CONTENT_BYTES) {
+        unsupported += 1;
+        continue;
+      }
+
+      try {
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        const result = await extractTextFromBytes(bytes, file.name, { inflateRaw: inflateRawBrowser });
+        if (result.kind === "text" || result.kind === "ooxml") {
+          contents.set(file.id, result.text);
+          ok += 1;
+        } else {
+          unsupported += 1;
+        }
+      } catch {
+        failed += 1;
+      }
     }
+
+    processed = end;
+    // 分批之间让出主线程，进度才能刷出来、界面也不至于卡死
+    setNote(`正在抽取正文… ${processed}/${plan.limit}（本地解析，不上传）`);
+    await new Promise((resolve) => setTimeout(resolve, 0));
   }
 
   state.contents = contents;
-  const skipped = state.files.length - targets.length;
   const bits = [`已抽取 ${ok} 个文件的正文`];
   if (unsupported > 0) bits.push(`${unsupported} 个不支持（PDF/无文本等）`);
   if (failed > 0) bits.push(`${failed} 个读取失败`);
-  if (skipped > 0) bits.push(`还有 ${skipped} 个未处理（上限 ${MAX_CONTENT_FILES}）`);
+  if (plan.deferred > 0) bits.push(`还有 ${plan.deferred} 个未处理（单次上限 ${MAX_CONTENT_FILES}）`);
   bits.push("正文只在内存中，不上传");
 
   setNote(bits.join(" · "));

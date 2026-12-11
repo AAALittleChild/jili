@@ -13,3 +13,5 @@ export { rankOf, recallAtK, meanReciprocalRank } from "./metrics.js";
 export { extractTextFromBytes, stripMarkup, readZipEntries } from "./textExtract.js";
 export { buildQueryPrompt, parseAiResponse, mergeParsed, describeAiParsed, AI_FIELDS, AI_TYPES, AI_CATEGORIES } from "./aiQuery.js";
 export { PROVIDERS, filterProviders, getProvider } from "./providers.js";
+export { planBatches } from "./batch.js";
+export { hashFileStream, DEFAULT_CHUNK, MAX_HASH_BYTES } from "./hash.js";

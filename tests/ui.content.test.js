@@ -109,5 +109,33 @@ await test("没抽正文时，同样的查询搜不到（证明不是碰巧）",
   assert.ok(!list.includes("差旅记录.txt"), "示例数据没有正文，不该命中");
 });
 
+await test("分批处理：450 个文件全部抽完，不再只处理前 300 个", async () => {
+  const input = getById("dir-input");
+  input.files = Array.from({ length: 450 }, (_, i) => textFile(`批量/f${i}.txt`, `内容${i} 上海酒店`));
+  input.handlers.change[0]({ target: input });
+  await tick();
+
+  getById("btn-content").handlers.click[0]();
+  await tick(400);
+
+  const note = getById("note").textContent;
+  assert.ok(note.includes("已抽取 450"), `应抽完 450 个，实际 ${note}`);
+  assert.ok(!note.includes("未处理"), `不该再有未处理，实际 ${note}`);
+});
+
+await test("超过单次上限时如实报告剩余数量", async () => {
+  const input = getById("dir-input");
+  input.files = Array.from({ length: 1600 }, (_, i) => textFile(`超量/f${i}.txt`, `内容${i}`));
+  input.handlers.change[0]({ target: input });
+  await tick();
+
+  getById("btn-content").handlers.click[0]();
+  await tick(1200);
+
+  const note = getById("note").textContent;
+  assert.ok(note.includes("已抽取 1500"), `应处理到上限 1500，实际 ${note}`);
+  assert.ok(note.includes("100 个未处理"), `应报告剩余 100，实际 ${note}`);
+});
+
 console.log(`\n${pass} passed, ${failures.length} failed`);
 if (failures.length > 0) process.exit(1);

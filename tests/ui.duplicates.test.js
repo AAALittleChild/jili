@@ -59,10 +59,10 @@ async function test(name, fn) {
 
 const tick = (ms = 150) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** 造一个可哈希的假文件 */
-function fakeFile(relativePath, content) {
+/** 造一个可哈希的假文件；带 slice 的会走「分块流式」那条路 */
+function fakeFile(relativePath, content, { withSlice = false } = {}) {
   const bytes = new TextEncoder().encode(content);
-  return {
+  const file = {
     name: relativePath.split("/").pop(),
     size: bytes.byteLength,
     lastModified: Date.now(),
@@ -70,6 +70,15 @@ function fakeFile(relativePath, content) {
     webkitRelativePath: relativePath,
     arrayBuffer: async () => bytes.buffer,
   };
+
+  if (withSlice) {
+    file.slice = (start, end) => {
+      const chunk = bytes.slice(start, end);
+      return { arrayBuffer: async () => chunk.buffer };
+    };
+  }
+
+  return file;
 }
 
 await test("示例数据下点「查重复」：如实说明需要真实文件，不编造结果", () => {
@@ -113,6 +122,26 @@ await test("没有重复时给出明确结论", async () => {
 
   const html = getById("duplicates").innerHTML;
   assert.ok(html.includes("没有发现重复"), `实际 ${html.slice(0, 160)}`);
+});
+
+await test("大文件走分块哈希：跨多个块也能认出相同内容", async () => {
+  // 5MB = 默认 4MB 块大小下的 2 块，专门覆盖块边界
+  const big = "x".repeat(5 * 1024 * 1024);
+  const input = getById("dir-input");
+  input.files = [
+    fakeFile("大/a.bin", big, { withSlice: true }),
+    fakeFile("大/b.bin", big, { withSlice: true }),
+    fakeFile("大/c.bin", "y".repeat(5 * 1024 * 1024), { withSlice: true }),
+  ];
+  input.handlers.change[0]({ target: input });
+  await tick(200);
+
+  getById("btn-dup").handlers.click[0]();
+  await tick(500);
+
+  const html = getById("duplicates").innerHTML;
+  assert.ok(html.includes("a.bin") && html.includes("b.bin"), `应识别出这一组，实际 ${html.slice(0, 200)}`);
+  assert.ok(!html.includes("c.bin"), "内容不同的不该被合并");
 });
 
 console.log(`\n${pass} passed, ${failures.length} failed`);
