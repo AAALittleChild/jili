@@ -115,7 +115,7 @@ function renderPanes() {
   }
 
   if (state.selected) {
-    const similar = findSimilar(state.files, state.selected.file, { limit: 5 });
+    const similar = findSimilar(state.files, state.selected.file, { limit: 5, contents: state.contents });
     // 报告要用的「相似文件」：记下参照文件与结果
     state.similar = {
       target: state.selected.file,

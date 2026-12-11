@@ -1,4 +1,4 @@
-/**
+﻿/**
  * PDF 正文的端到端测试：选 PDF → 抽正文 → 用正文里的词能搜到。
  *
  * 用真的 pdf.js 解析一份现场生成的 PDF，不是假数据。
@@ -60,9 +60,12 @@ const getById = (id) => {
   return elements.get(id);
 };
 
+const documentHandlers = {};
 globalThis.document = {
   getElementById: getById,
-  addEventListener() {},
+  addEventListener(type, fn) {
+    (documentHandlers[type] ??= []).push(fn);
+  },
   createElement: () => new FakeElement("created"),
 };
 globalThis.window = {};
@@ -138,6 +141,40 @@ await test("PDF 里没有文字时如实说「可能是扫描件」", async () =
 
   const note = getById("note").textContent;
   assert.ok(note.includes("不支持") || note.includes("扫描件"), `应如实报告，实际 ${note}`);
+});
+
+await test("抽完正文后，相似文件也会用正文（同内容的扫描件互相认得出）", async () => {
+  const input = getById("dir-input");
+  input.files = [
+    pdfFile("归档/扫描_0001.pdf", "Lease agreement party A party B deposit term one year"),
+    pdfFile("归档/IMG_2026.pdf", "Lease agreement party A party B deposit term one year"),
+  ];
+  input.handlers.change[0]({ target: input });
+  await tick(200);
+
+  getById("btn-content").handlers.click[0]();
+  await tick(2500);
+
+  getById("q").value = "Lease";
+  getById("btn-search").handlers.click[0]();
+  await tick(200);
+
+  // 点第一条结果，右侧应出现「相似文件」，且基于正文的共同词
+  const list = getById("list");
+  const id = list.innerHTML.match(/data-id="([^"]+)"/)[1];
+  documentHandlers.click[0]({
+    target: {
+      closest: (selector) => (selector === "[data-id]" ? { getAttribute: () => id } : null),
+    },
+  });
+  await tick(200);
+
+  const evidence = getById("evidence").innerHTML;
+  assert.ok(evidence.includes("相似文件"), `应出现相似文件，实际 ${evidence.slice(0, 160)}`);
+  assert.ok(
+    evidence.includes("共同词") || evidence.includes("仅类型或位置相同"),
+    "应说明相似原因",
+  );
 });
 
 console.log(`\n${pass} passed, ${failures.length} failed`);
