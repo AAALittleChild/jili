@@ -55,5 +55,23 @@ test("body 的正文色是浅色变量", () => {
   assert.ok(/--text:\s*#e6edf6/.test(CSS), "--text 应是浅色");
 });
 
+test("闪屏配色可读：背景够浅，标题才不会是黑字压黑底", () => {
+  const manifest = JSON.parse(readFileSync(join(ROOT, "manifest.json"), "utf8"));
+  const background = String(manifest.background_color ?? "");
+  const match = background.match(/^#([0-9a-f]{6})$/i);
+  assert.ok(match, `background_color 应为 6 位十六进制，实际「${background}」`);
+
+  const value = parseInt(match[1], 16);
+  const r = (value >> 16) & 0xff;
+  const g = (value >> 8) & 0xff;
+  const b = value & 0xff;
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+
+  // Android 闪屏的标题颜色由系统根据背景亮度推出来；背景太黑时会出现黑字压黑底。
+  // 这里要求背景足够亮（>0.5），保证黑字可读。
+  assert.ok(luminance > 0.5, `闪屏背景太暗（亮度 ${luminance.toFixed(2)}），标题可能看不清`);
+  assert.equal(manifest.theme_color, "#0b0f16", "状态栏仍应是深色，和页面一致");
+});
+
 console.log(`\n${pass} passed, ${failures.length} failed`);
 if (failures.length > 0) process.exit(1);
