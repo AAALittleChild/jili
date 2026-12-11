@@ -692,6 +692,8 @@ async function applyScan(files, source, truncated, blobs, skipped = []) {
   state.adviceFilter = null;
   state.scanSkipped = Array.isArray(skipped) ? skipped : [];
   state.scanBase = files;
+  const fallbackBtn = $("btn-pick-fallback");
+  if (fallbackBtn) fallbackBtn.hidden = true;
 
   const bits = [];
   if (truncated) bits.push("文件超过 5000 个，已截断");
@@ -1165,12 +1167,25 @@ function boot() {
       await applyScan(files, `本地目录 · ${source}`, truncated, blobs, skipped);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      setNote(
-        message.includes("abort") || message.includes("Abort")
-          ? "已取消选择目录，示例数据仍可正常演示。"
-          : `读取目录失败：${message}。可换 Chrome/Edge 重试；若目录在网盘或受保护位置，先复制到本地磁盘再扫。`,
-      );
+      const fallback = $("btn-pick-fallback");
+      if (message.includes("abort") || message.includes("Abort")) {
+        setNote("已取消选择目录，示例数据仍可正常演示。");
+      } else if (/filesystem|could not be modified|NotAllowed|Security|NoModificationAllowed/i.test(message)) {
+        // 目录选择器本身读不了（常见于网盘、加密盘、受策略保护的目录）。
+        // 换一条完全不同的通道：<input webkitdirectory>，它不经过 File System Access。
+        if (fallback) fallback.hidden = false;
+        setNote("这个目录无法用「选文件夹」读取（系统文件状态限制）。点「改用文件夹选择框」走另一条通道，不用改文件夹。");
+      } else {
+        if (fallback) fallback.hidden = false;
+        setNote(`读取目录失败：${message}。可点「改用文件夹选择框」重试，或换 Chrome/Edge。`);
+      }
     }
+  });
+
+  // 退路：webkitdirectory 不经过 File System Access，能绕过"文件系统状态"限制
+  $("btn-pick-fallback").addEventListener("click", () => {
+    $("btn-pick-fallback").hidden = true;
+    $("dir-input").click();
   });
 
   $("file-input").addEventListener("change", async (event) => {
