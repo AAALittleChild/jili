@@ -204,6 +204,39 @@ test("快照：可复跑、指纹自洽、指标与评测一致", () => {
   }
 });
 
+// ---------------------------------------------------------------- 主题
+
+test("主题：除变量定义外不许写死颜色（浅色下会糊成一片）", () => {
+  const css = readFileSync(join(ROOT, "src/ui/styles.css"), "utf8");
+  const ALLOWED = ["#7ae0c0"]; // 索引条渐变的收尾色，两种主题都可见
+  const offenders = [];
+  css.split("\n").forEach((line, i) => {
+    if (/^\s*--[a-z0-9-]+\s*:/.test(line)) return; // 变量定义本身
+    if (/^\s*\/\*/.test(line)) return;
+    const hits = line.match(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/g) ?? [];
+    for (const hit of hits) {
+      if (!ALLOWED.includes(hit)) offenders.push(`${i + 1}: ${hit}`);
+    }
+  });
+  assert.deepEqual(offenders, [], `写死的颜色在浅色主题下不会跟着变：\n${offenders.join("\n")}`);
+});
+
+test("主题：用到 var(--x) 的变量都真的定义过", () => {
+  const css = readFileSync(join(ROOT, "src/ui/styles.css"), "utf8");
+  const defined = new Set([...css.matchAll(/^\s*(--[a-z0-9-]+)\s*:/gm)].map((m) => m[1]));
+  const used = new Set([...css.matchAll(/var\((--[a-z0-9-]+)/g)].map((m) => m[1]));
+  const missing = [...used].filter((name) => !defined.has(name));
+  assert.deepEqual(missing, [], `这些变量没定义：${missing.join(", ")}`);
+});
+
+test("主题：浅色下选中行用浅底，不能沿用深色底", () => {
+  const css = readFileSync(join(ROOT, "src/ui/styles.css"), "utf8");
+  assert.ok(/--row-active:\s*#0f1b26/.test(css), "深色下选中行应是深底");
+  const lightBlocks = css.split("--row-active:").slice(1);
+  const lightValue = lightBlocks[1]?.slice(0, 40) ?? "";
+  assert.ok(/#dcebfb/.test(lightValue), "浅色下选中行必须是浅底，否则深字压深底");
+});
+
 // ---------------------------------------------------------------- lint
 
 test("lint：零依赖检查能跑通", () => {

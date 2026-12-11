@@ -13,6 +13,37 @@
   --l3: #ffb84d;
   --l2: #66d9ef;
   --l1: #6ee7a8;
+
+  --surface-2: var(--surface-2);
+  --surface-3: #121a24;
+  --surface-4: #1d2a38;
+  --code-bg: #0d141d;
+  --row-hover: #101720;
+  --row-active: #0f1b26;
+  --chip-bg: #121b26;
+  --chip-border: #2a3a4d;
+  --on-accent: #06121c;
+  --accent-soft: rgba(76, 194, 255, 0.08);
+  --tint-weak: rgba(255, 255, 255, 0.02);
+  --track: rgba(255, 255, 255, 0.06);
+  --bar: #3c6080;
+  --bar-empty: #1e2a38;
+  --warn-bg: #2a2214;
+  --warn-fg: #ffd79a;
+  --warn-border: #6b4a12;
+  --error-bg: #2a1419;
+  --error-fg: #ffb3c0;
+  --info-bg: #1d3348;
+  --info-fg: #9ad8ff;
+  --l4-bg: #3a1520;
+  --l3-bg: #33260f;
+  --l2-bg: #10303a;
+  --l1-bg: #12301f;
+  --menu-bg: #141a24e6;
+  --menu-panel-bg: #161d28;
+  --menu-hover: #1b2432;
+  --backdrop: #00000080;
+  --shadow-color: #000000b3;
 }
 
 /* 浅色：答辩投影与强光环境用得上。手动切换优先于系统偏好。 */
@@ -30,6 +61,38 @@
   --l3: #a35a00;
   --l2: #0d6d84;
   --l1: #1b7a4b;
+
+    --surface-2: #f3f7fd;
+    --surface-3: #eef4fc;
+    --surface-4: #e4edf9;
+    --surface-4: #e4edf9;
+    --code-bg: #f0f4fa;
+    --row-hover: #f2f7fe;
+    --row-active: #dcebfb;
+    --chip-bg: #ffffff;
+    --chip-border: #cbd6e4;
+    --on-accent: #ffffff;
+    --accent-soft: rgba(11, 111, 194, 0.10);
+    --tint-weak: rgba(15, 23, 42, 0.03);
+    --track: rgba(15, 23, 42, 0.08);
+    --bar: #7ba6cf;
+    --bar-empty: #e6ecf5;
+    --warn-bg: #fdf3dd;
+    --warn-fg: #7a5200;
+    --warn-border: #e3c88a;
+    --error-bg: #fde8eb;
+    --error-fg: #9b1f2f;
+    --info-bg: #e3f0fd;
+    --info-fg: #0a5a9e;
+    --l4-bg: #fbe2e6;
+    --l3-bg: #fbefd9;
+    --l2-bg: #e2f2f7;
+    --l1-bg: #e2f5ea;
+    --menu-bg: #ffffffe8;
+    --menu-panel-bg: #ffffff;
+    --menu-hover: #f2f7fe;
+    --backdrop: rgba(15, 23, 42, 0.28);
+    --shadow-color: rgba(15, 23, 42, 0.18);
 }
 
 @media (prefers-color-scheme: light) {
@@ -47,6 +110,36 @@
     --l3: #a35a00;
     --l2: #0d6d84;
     --l1: #1b7a4b;
+
+    --surface-2: #f3f7fd;
+    --surface-3: #eef4fc;
+    --code-bg: #f0f4fa;
+    --row-hover: #f2f7fe;
+    --row-active: #dcebfb;
+    --chip-bg: #ffffff;
+    --chip-border: #cbd6e4;
+    --on-accent: #ffffff;
+    --accent-soft: rgba(11, 111, 194, 0.10);
+    --tint-weak: rgba(15, 23, 42, 0.03);
+    --track: rgba(15, 23, 42, 0.08);
+    --bar: #7ba6cf;
+    --bar-empty: #e6ecf5;
+    --warn-bg: #fdf3dd;
+    --warn-fg: #7a5200;
+    --warn-border: #e3c88a;
+    --error-bg: #fde8eb;
+    --error-fg: #9b1f2f;
+    --info-bg: #e3f0fd;
+    --info-fg: #0a5a9e;
+    --l4-bg: #fbe2e6;
+    --l3-bg: #fbefd9;
+    --l2-bg: #e2f2f7;
+    --l1-bg: #e2f5ea;
+    --menu-bg: #ffffffe8;
+    --menu-panel-bg: #ffffff;
+    --menu-hover: #f2f7fe;
+    --backdrop: rgba(15, 23, 42, 0.28);
+    --shadow-color: rgba(15, 23, 42, 0.18);
   }
 }
 
@@ -112,7 +205,7 @@ h1 {
   padding: 0;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: #141a24e6;
+  background: var(--menu-bg);
   color: var(--text);
   font-size: 17px;
   line-height: 1;
@@ -126,7 +219,7 @@ h1 {
   position: fixed;
   inset: 0;
   z-index: 55;
-  background: #00000080;
+  background: var(--backdrop);
   border: 0;
 }
 
@@ -143,8 +236,8 @@ h1 {
   padding: 8px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: #161d28;
-  box-shadow: 0 18px 50px #000000b3;
+  background: var(--menu-panel-bg);
+  box-shadow: 0 18px 50px var(--shadow-color);
 }
 
 .menu-panel button {
@@ -156,7 +249,7 @@ h1 {
 }
 
 /* 二级菜单：分组折叠，用原生 details，键盘与触屏都不用额外 JS */
-.menu-group { border-top: 1px solid #1c2532; }
+.menu-group { border-top: 1px solid var(--line); }
 .menu-group:first-of-type { border-top: 0; }
 
 .menu-group > summary {
@@ -172,7 +265,7 @@ h1 {
 }
 
 .menu-group > summary::-webkit-details-marker { display: none; }
-.menu-group > summary:hover { background: #1b2432; }
+.menu-group > summary:hover { background: var(--menu-hover); }
 .menu-group > summary::after {
   content: "▸";
   color: var(--muted);
@@ -187,7 +280,7 @@ h1 {
   gap: 4px;
   padding: 2px 0 6px 10px;
   margin-left: 4px;
-  border-left: 1px solid #24303f;
+  border-left: 1px solid var(--line);
 }
 
 .menu-title {
@@ -237,7 +330,7 @@ button:hover { border-color: var(--accent); }
 button.primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #06121c;
+  color: var(--on-accent);
   font-weight: 600;
 }
 
@@ -245,8 +338,8 @@ button.primary {
   margin: 0 0 12px;
   padding: 8px 12px;
   border-left: 3px solid var(--l3);
-  background: #2a2214;
-  color: #ffd79a;
+  background: var(--warn-bg);
+  color: var(--warn-fg);
   font-size: 13px;
   border-radius: 4px;
 }
@@ -299,13 +392,13 @@ button.primary {
   border-radius: 10px;
   border: 1px solid var(--line);
   border-left-width: 3px;
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--tint-weak);
 }
 
 .advice-item.high { border-left-color: var(--l4); }
 .advice-item.mid { border-left-color: var(--l3); }
 .advice-item.info { border-left-color: var(--accent); }
-.advice-item.active { background: rgba(76, 194, 255, 0.08); }
+.advice-item.active { background: var(--accent-soft); }
 .advice-item p { margin: 0 0 8px; font-size: 13px; line-height: 1.55; }
 
 .advice-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -386,13 +479,13 @@ body.panel-mode #duplicates { display: none !important; }
   cursor: pointer;
 }
 
-.file-row:hover, .result:hover { border-color: var(--line); background: #101720; }
+.file-row:hover, .result:hover { border-color: var(--line); background: var(--row-hover); }
 
 /* 键盘选中态：和 hover 区分开，要一直可见 */
 .file-row.is-active,
 .result.is-active {
   border-color: var(--accent);
-  background: #0f1b26;
+  background: var(--row-active);
   box-shadow: inset 2px 0 0 var(--accent);
 }
 
@@ -409,10 +502,10 @@ body.panel-mode #duplicates { display: none !important; }
   letter-spacing: 0.5px;
 }
 
-.badge.l4 { background: #3a1520; color: var(--l4); }
-.badge.l3 { background: #33260f; color: var(--l3); }
-.badge.l2 { background: #10303a; color: var(--l2); }
-.badge.l1 { background: #12301f; color: var(--l1); }
+.badge.l4 { background: var(--l4-bg); color: var(--l4); }
+.badge.l3 { background: var(--l3-bg); color: var(--l3); }
+.badge.l2 { background: var(--l2-bg); color: var(--l2); }
+.badge.l1 { background: var(--l1-bg); color: var(--l1); }
 
 .result { border-color: var(--line); margin-bottom: 8px; }
 .result header { display: flex; align-items: center; gap: 8px; }
@@ -427,7 +520,7 @@ body.panel-mode #duplicates { display: none !important; }
 .evidence dd { margin: 0; }
 
 /* 相似文件 */
-.similar { margin-top: 16px; padding-top: 12px; border-top: 1px solid #1a2331; }
+.similar { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
 .similar h4 { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
 .similar h4 small { color: var(--line); font-weight: 400; margin-left: 4px; }
 
@@ -442,7 +535,7 @@ body.panel-mode #duplicates { display: none !important; }
   margin-bottom: 6px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #121a24;
+  background: var(--surface-3);
   text-align: left;
   cursor: pointer;
 }
@@ -455,7 +548,7 @@ body.panel-mode #duplicates { display: none !important; }
 code {
   padding: 1px 6px;
   border-radius: 5px;
-  background: #0d141d;
+  background: var(--code-bg);
   border: 1px solid var(--line);
   font-size: 12px;
 }
@@ -494,21 +587,21 @@ code {
   padding: 2px 10px;
   border-radius: 999px;
   border: 1px dashed var(--line);
-  background: rgba(76, 194, 255, 0.06);
+  background: var(--accent-soft);
 }
 
 .chip {
   padding: 4px 12px;
   border-radius: 999px;
-  border: 1px solid #2a3a4d;
-  background: #121b26;
+  border: 1px solid var(--chip-border);
+  background: var(--chip-bg);
   color: var(--accent);
   font-size: 12px;
   cursor: pointer;
   transition: border-color .15s, background .15s;
 }
 
-.chip:hover { border-color: var(--accent); background: #16222f; }
+.chip:hover { border-color: var(--accent); background: var(--row-hover); }
 
 .foot {
   display: flex;
@@ -536,7 +629,7 @@ code {
   padding: 14px 16px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: #10161f;
+  background: var(--surface-2);
 }
 
 .replay h4 { margin: 0 0 10px; font-size: 13px; color: var(--muted); }
@@ -550,7 +643,7 @@ code {
   align-items: baseline;
   gap: 10px;
   padding: 6px 0;
-  border-top: 1px solid #1a2331;
+  border-top: 1px solid var(--line);
   font-size: 12px;
 }
 
@@ -562,7 +655,7 @@ code {
   line-height: 18px;
   text-align: center;
   border-radius: 50%;
-  background: #1d2a38;
+  background: var(--surface-4);
   color: var(--accent);
   font-size: 10px;
 }
@@ -596,7 +689,7 @@ code {
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #0f1620;
+  background: var(--surface-2);
   color: var(--text);
   font: 13px/1.7 ui-monospace, Consolas, monospace;
   resize: vertical;
@@ -626,7 +719,7 @@ code {
   padding: 8px 10px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #0f1620;
+  background: var(--surface-2);
   color: var(--text);
   font-size: 13px;
 }
@@ -642,7 +735,7 @@ code {
   padding: 8px 10px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #0f1620;
+  background: var(--surface-2);
   color: var(--text);
   font-size: 13px;
 }
@@ -663,7 +756,7 @@ code {
   padding: 8px 10px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #121a24;
+  background: var(--surface-3);
   text-align: left;
   cursor: pointer;
 }
@@ -692,8 +785,8 @@ code {
 mark {
   padding: 0 2px;
   border-radius: 3px;
-  background: #1d3348;
-  color: #9ad8ff;
+  background: var(--info-bg);
+  color: var(--info-fg);
   font-weight: 600;
 }
 
@@ -714,17 +807,17 @@ mark {
 .inapp-banner {
   margin: 0 0 14px;
   padding: 12px 14px;
-  border: 1px solid #6b4a12;
+  border: 1px solid var(--warn-border);
   border-left: 3px solid var(--l3);
   border-radius: 10px;
-  background: #2a1f0a;
-  color: #ffd79a;
+  background: var(--warn-bg);
+  color: var(--warn-fg);
   font-size: 12px;
   line-height: 1.8;
 }
 
 .inapp-banner p { margin: 0; }
-.inapp-hint { color: #e8c98a; }
+.inapp-hint { color: var(--warn-fg); }
 .inapp-banner .chip { margin-top: 8px; }
 
 /* 键盘焦点必须看得见：深色背景下浏览器默认轮廓几乎不可见 */
@@ -765,7 +858,7 @@ mark {
 .help-list code {
   padding: 1px 5px;
   border-radius: 4px;
-  background: #0f1620;
+  background: var(--surface-2);
   color: var(--accent);
   font-size: 11px;
 }
@@ -779,14 +872,14 @@ mark {
 .help-foot { margin: 10px 0 0; color: var(--line); font-size: 11px; }
 
 
-.ai-chip { color: var(--cyber-300, #9ad8ff); }
+.ai-chip { color: var(--info-fg); }
 
 .rules-errors {
   margin: 10px 0 0;
   padding: 8px 12px;
   border-left: 3px solid var(--l4);
-  background: #2a1419;
-  color: #ffb3c0;
+  background: var(--error-bg);
+  color: var(--error-fg);
   font-size: 12px;
   border-radius: 4px;
   white-space: pre-line;
@@ -838,7 +931,7 @@ mark {
   white-space: nowrap;
 }
 
-.lex-bar { height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); overflow: hidden; }
+.lex-bar { height: 8px; border-radius: 999px; background: var(--track); overflow: hidden; }
 .lex-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), #7ae0c0); }
 .lex-meta { color: var(--muted); font-size: 11px; }
 
@@ -870,8 +963,8 @@ mark {
 .tl-pick {
   padding: 5px 12px;
   border-radius: 999px;
-  border: 1px solid #2a3a4d;
-  background: #121b26;
+  border: 1px solid var(--chip-border);
+  background: var(--chip-bg);
   color: var(--muted);
   font-size: 12px;
   cursor: pointer;
@@ -883,7 +976,7 @@ mark {
 .tl-pick.is-picked {
   background: var(--accent);
   border-color: var(--accent);
-  color: #06121c;
+  color: var(--on-accent);
   font-weight: 600;
 }
 
@@ -917,12 +1010,12 @@ mark {
 .tl-bar {
   width: 100%;
   max-width: 34px;
-  background: #3c6080;
+  background: var(--bar);
   border-radius: 3px 3px 0 0;
   transition: background .15s;
 }
 
-.tl-month.is-empty .tl-bar { background: #1e2a38; }
+.tl-month.is-empty .tl-bar { background: var(--bar-empty); }
 
 .tl-month:hover .tl-bar,
 .tl-month.is-peak .tl-bar { background: var(--accent); }
@@ -965,7 +1058,7 @@ mark {
   padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: var(--panel2, #121a24);
+  background: var(--surface-3);
   margin-bottom: 10px;
 }
 
@@ -981,7 +1074,7 @@ mark {
   justify-content: space-between;
   gap: 12px;
   padding: 6px 0;
-  border-top: 1px solid #1a2331;
+  border-top: 1px solid var(--line);
   font-size: 12px;
 }
 
