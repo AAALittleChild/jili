@@ -10,6 +10,7 @@
 import { normalize, tokenize, expand, parseQuery } from "./text.js";
 import { classify, TYPE_LABEL, LEVEL_WEIGHT } from "./rules.js";
 import { buildIndex, bm25Score } from "./bm25.js";
+import { mergeParsed } from "./aiQuery.js";
 
 /** 融合权重：默认以「词法命中」为重，规则与属性作为加分 */
 export const WEIGHTS = { lexical: 0.65, rule: 0.25, attr: 0.1 };
@@ -231,15 +232,17 @@ export function search(files, query, options = {}) {
   if (!normalize(query)) return { results: [], alternatives: [], stages: [], note: null };
 
   const parsed = parseQuery(query);
+  // A 层：模型解析出的条件（可选）。只覆盖条件字段，不改变召回与排序逻辑。
+  const merged = options.aiParsed ? mergeParsed(parsed, options.aiParsed) : parsed;
   // 供界面上的「放宽 X」标签使用：单次跳过某个约束，不改写用户输入的查询
   for (const key of ignore) {
-    if (key in parsed) parsed[key] = null;
+    if (key in merged) merged[key] = null;
   }
   const terms = expand(tokenize(query));
   const list = Array.isArray(files) ? files : [];
 
-  const base = execute(list, parsed, terms, limit, contents);
-  const alternatives = buildAlternatives(list, parsed, terms, limit, base.results.length, contents);
+  const base = execute(list, merged, terms, limit, contents);
+  const alternatives = buildAlternatives(list, merged, terms, limit, base.results.length, contents);
 
   return { ...base, alternatives };
 }

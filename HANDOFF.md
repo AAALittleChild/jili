@@ -16,6 +16,8 @@
 | 自定义敏感规则（优先级 / 校验 / 本地保存） | ✅ | `view.test.js` 3 + `ui.rules.test.js` 5 |
 | 检索过程回放 | ✅ | `view.test.js` 2 + `ui.replay.test.js` 4 |
 | 评测表（Recall@5 / MRR） | ✅ | `metrics.test.js` 4 + `npm run evaluate` → [docs/EVALUATION.md](./docs/EVALUATION.md) |
+| 正文索引（本地解析 txt/docx/pptx/xlsx，仅内存） | ✅ | `textExtract.test.js` 10 + `content.test.js` 6 + `ui.content.test.js` 3 |
+| 智能解析 A 层（只发查询文本） | ✅ | `aiQuery.test.js` 10 + `ui.ai.test.js` 5（含"不发文件名/路径"断言） |
 | 索引持久化 + 增量更新 | ✅ | `persist.test.js` 7 + `persist.idb.test.js` 4 + `ui.restore.test.js` 4（含变异验证：禁用 restore 会失败） |
 | 反事实解释 + 查询纠错 | ✅ | `assist.test.js` 12 + `ui.assist.test.js` 5（含变异验证：改坏选择器会失败） |
 | 时间轴（按年/月聚合，点柱即搜） | ✅ | `timeline.test.js` 9 + `ui.timeline.test.js` 3（含变异验证） |

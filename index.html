@@ -30,10 +30,28 @@
       <button id="btn-rules">规则</button>
       <button id="btn-replay">过程</button>
       <button id="btn-content">抽正文</button>
+      <button id="btn-ai">智能解析</button>
       <input id="dir-input" type="file" webkitdirectory multiple hidden />
     </section>
 
-    <div id="assist" class="assist-slot"></div>
+    <section id="assist" class="assist-slot"></section>
+
+    <section id="ai" class="rules-slot" hidden>
+      <h2>智能解析（可选）
+        <small>只把「查询文本」发给模型；文件名、路径、文件内容一概不发送。不填也能正常检索。</small>
+      </h2>
+      <div class="ai-grid">
+        <label>接口地址<input id="ai-base" placeholder="https://api.deepseek.com/v1" autocomplete="off" /></label>
+        <label>模型<input id="ai-model" placeholder="deepseek-chat" autocomplete="off" /></label>
+        <label>API Key<input id="ai-key" type="password" placeholder="sk-..." autocomplete="off" /></label>
+      </div>
+      <label class="ai-check"><input id="ai-enabled" type="checkbox" /> 启用智能解析（解析失败会自动回退到本地规则）</label>
+      <div class="rules-actions">
+        <button id="btn-ai-save" class="primary">保存设置</button>
+        <span class="rules-hint">Key 只存在本机浏览器，不会上传到任何服务器</span>
+      </div>
+      <p id="ai-status" class="rules-errors" hidden></p>
+    </section>
     <section id="replay" class="replay-slot"></section>
 
     <section id="rules" class="rules-slot" hidden>

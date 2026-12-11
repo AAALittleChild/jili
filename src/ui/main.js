@@ -11,6 +11,9 @@ import {
   parseRules,
   setCustomRules,
   extractTextFromBytes,
+  buildQueryPrompt,
+  parseAiResponse,
+  describeAiParsed,
 } from "../core/index.js";
 import { SAMPLE_FILES } from "../core/sample.js";
 import { classify } from "../core/rules.js";
@@ -52,6 +55,9 @@ const state = {
   showReplay: false,
   // 文件 id → 正文（只在内存里，不落盘、不上传）
   contents: new Map(),
+  // 智能解析配置与最近一次的解析说明（默认值内联，避免和常量声明顺序耦合）
+  ai: { baseUrl: "", model: "", apiKey: "", enabled: false },
+  aiNote: "",
   // 上一次「真正扫描出来」的清单，用来算增量（示例数据不算扫描基线）
   scanBase: null,
 };
@@ -129,25 +135,108 @@ function renderReplayPanel() {
     state.showReplay && state.result ? renderReplay(state.result.stages) : "";
 }
 
-/** 渲染搜索框下方的辅助提示：纠错建议 + 「放宽 X」胶囊 */
+/** 渲染搜索框下方的辅助提示：纠错建议 + AI 解析说明 + 「放宽 X」胶囊 */
 function renderAssist() {
   const slot = $("assist");
   if (!slot) return;
   const correction = renderCorrection(state.suggestion);
+  const aiNote = state.aiNote ? `<p class="assist-hint ai-chip">${state.aiNote}</p>` : "";
   const alternatives = state.result ? renderAlternatives(state.result.alternatives) : "";
-  slot.innerHTML = `${correction}${alternatives}`;
+  slot.innerHTML = `${correction}${aiNote}${alternatives}`;
+}
+
+/** 是否具备调用条件：开关打开 + 地址与 Key 都填了 */
+function aiReady() {
+  const config = state.ai ?? DEFAULT_AI;
+  return Boolean(config.enabled && config.baseUrl && config.apiKey);
+}
+
+/**
+ * 请求模型把查询翻译成条件。**只发送 query 文本。**
+ * @param {string} query
+ * @returns {Promise<object>}
+ */
+async function requestAiParse(query) {
+  const config = state.ai;
+  const url = `${String(config.baseUrl).replace(/\/+$/, "")}/chat/completions`;
+
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${config.apiKey}`,
+    },
+    body: JSON.stringify({
+      model: config.model,
+      temperature: 0,
+      max_tokens: 200,
+      messages: [{ role: "user", content: buildQueryPrompt(query) }],
+    }),
+  });
+
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const payload = await response.json();
+  const content = payload?.choices?.[0]?.message?.content ?? "";
+  const { parsed, error } = parseAiResponse(content);
+  if (!parsed) throw new Error(error ?? "解析失败");
+  return parsed;
+}
+
+function toggleAiPanel() {
+  const panel = $("ai");
+  if (!panel) return;
+  panel.hidden = !panel.hidden;
+  if (panel.hidden) return;
+
+  $("ai-base").value = state.ai.baseUrl ?? "";
+  $("ai-model").value = state.ai.model ?? "";
+  $("ai-key").value = state.ai.apiKey ?? "";
+  $("ai-enabled").checked = Boolean(state.ai.enabled);
+  showAiStatus("");
+}
+
+function showAiStatus(message) {
+  const box = $("ai-status");
+  if (!box) return;
+  box.hidden = !message;
+  box.textContent = message;
+}
+
+function saveAiSettings() {
+  const config = {
+    baseUrl: String($("ai-base").value ?? "").trim(),
+    model: String($("ai-model").value ?? "").trim(),
+    apiKey: String($("ai-key").value ?? "").trim(),
+    enabled: Boolean($("ai-enabled").checked),
+  };
+
+  if (config.enabled && (!config.baseUrl || !config.apiKey)) {
+    showAiStatus("启用前需要填写接口地址与 API Key");
+    return;
+  }
+
+  state.ai = config;
+  saveAiConfig(config);
+  showAiStatus("");
+  setNote(
+    config.enabled
+      ? "已启用智能解析：只发送查询文本，不发送文件名、路径或正文。"
+      : "已关闭智能解析，检索完全在本地完成。",
+  );
 }
 
 /**
  * @param {string} query
  * @param {{ignore?:string[]}} [options] 传 ignore 表示这次先不管某个约束（供「放宽」标签用）
  */
-function runSearch(query, options = {}) {
+async function runSearch(query, options = {}) {
   state.query = query;
   state.selected = null;
   state.activeIndex = -1;
   state.listLimit = 200;
   state.suggestion = suggestCorrection(query);
+  state.aiNote = "";
+
   if (!query.trim()) {
     state.result = null;
     setNote("");
@@ -155,7 +244,19 @@ function runSearch(query, options = {}) {
     render();
     return;
   }
-  const result = search(state.files, query, { ...options, contents: state.contents });
+
+  // A 层：可选的大模型解析。只发查询文本；失败就退回本地解析，不阻塞检索。
+  let aiParsed = null;
+  if (aiReady()) {
+    try {
+      aiParsed = await requestAiParse(query);
+      state.aiNote = `AI 解析：${describeAiParsed(aiParsed)}`;
+    } catch (error) {
+      state.aiNote = `AI 解析失败，已回退本地规则${error instanceof Error ? `（${error.message}）` : ""}`;
+    }
+  }
+
+  const result = search(state.files, query, { ...options, contents: state.contents, aiParsed });
   state.result = result;
   setNote(result.note ?? "");
   renderAssist();
@@ -276,6 +377,28 @@ function selectActive() {
 }
 
 const RULES_KEY = "jiili-rules";
+const AI_KEY = "jiili-ai";
+
+const DEFAULT_AI = { baseUrl: "", model: "", apiKey: "", enabled: false };
+
+function loadAiConfig() {
+  try {
+    if (typeof localStorage === "undefined") return { ...DEFAULT_AI };
+    const raw = localStorage.getItem(AI_KEY);
+    return raw ? { ...DEFAULT_AI, ...JSON.parse(raw) } : { ...DEFAULT_AI };
+  } catch {
+    return { ...DEFAULT_AI };
+  }
+}
+
+function saveAiConfig(config) {
+  try {
+    if (typeof localStorage === "undefined") return;
+    localStorage.setItem(AI_KEY, JSON.stringify(config));
+  } catch {
+    /* 存不下就算了，本次会话仍然生效 */
+  }
+}
 
 function readStoredRules() {
   try {
@@ -410,7 +533,8 @@ async function runContentIndex() {
 }
 
 function boot() {
-  // 先把上次保存的自定义规则装回去，再渲染首屏
+  // 先把上次保存的自定义规则与智能解析配置装回去，再渲染首屏
+  state.ai = loadAiConfig();
   const storedRules = readStoredRules();
   if (storedRules) {
     const { rules } = parseRules(storedRules);
@@ -471,6 +595,8 @@ function boot() {
   $("btn-dup").addEventListener("click", runDuplicateCheck);
   $("btn-content").addEventListener("click", runContentIndex);
   $("btn-rules").addEventListener("click", toggleRulesPanel);
+  $("btn-ai").addEventListener("click", toggleAiPanel);
+  $("btn-ai-save").addEventListener("click", saveAiSettings);
   $("btn-replay").addEventListener("click", () => {
     state.showReplay = !state.showReplay;
     renderReplayPanel();
