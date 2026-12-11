@@ -58,6 +58,30 @@ h1 {
   margin-bottom: 12px;
 }
 
+/* 「更多」里的次级操作：宽屏平铺，窄屏收进面板 */
+.toolbar-extra {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex-basis: 100%;
+}
+
+.only-narrow { display: none; }
+
+@media (max-width: 720px) {
+  .only-narrow { display: inline-block; }
+
+  .toolbar-extra { display: none; }
+  .toolbar-extra.is-open {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 4px;
+  }
+
+  .toolbar-extra button { width: 100%; }
+}
+
 input[type="search"] {
   flex: 1 1 320px;
   min-width: 220px;

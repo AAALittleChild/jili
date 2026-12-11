@@ -12,10 +12,15 @@ export function supportsDirectoryPicker() {
   return typeof window !== "undefined" && typeof window.showDirectoryPicker === "function";
 }
 
+/** 移动端浏览器：既没有 File System Access，也不支持 webkitdirectory */
+export function isMobileBrowser() {
+  const ua = typeof navigator !== "undefined" ? String(navigator.userAgent ?? "") : "";
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+}
+
 /**
- * 兼容回退：把 <input type="file" webkitdirectory> 选出的 File 列表转成扁平清单。
- * 这条路在 Android Chrome 上也能用（File System Access API 不支持，但目录选择支持），
- * 所以它是「手机能跑」的现成方案，不需要 Android SDK。
+ * 兼容回退：把 <input type="file"> 选出的 File 列表转成扁平清单。
+ * 桌面 Firefox 走 webkitdirectory（能选文件夹），手机走多选文件（没有目录概念）。
  *
  * @param {Iterable<File>|FileList} input
  * @returns {{files:object[], truncated:boolean, blobs:Map<string,File>}}

@@ -30,7 +30,7 @@ import {
   duplicateHint,
   renderReplay,
 } from "./view.js";
-import { pickDirectory, supportsDirectoryPicker, filesFromInput } from "./adapters.js";
+import { pickDirectory, supportsDirectoryPicker, filesFromInput, isMobileBrowser } from "./adapters.js";
 import { nextIndex, clampIndex } from "./keys.js";
 import { VERSION } from "../version.js";
 import { diffScans, toSnapshot, loadSnapshot, saveSnapshot } from "./persist.js";
@@ -532,6 +532,29 @@ async function runContentIndex() {
   else render();
 }
 
+/**
+ * 按平台能力调整「选择目录」入口。
+ * 手机浏览器既没有 showDirectoryPicker，也不认 webkitdirectory——
+ * 只能退化成多选文件，并把按钮文案改成实话。
+ */
+function configurePicker() {
+  const input = $("dir-input");
+  const button = $("btn-pick");
+  if (!input || !button) return;
+
+  if (supportsDirectoryPicker()) return;
+
+  if (isMobileBrowser()) {
+    input.removeAttribute?.("webkitdirectory");
+    input.setAttribute?.("multiple", "");
+    button.textContent = "选择文件（多选）";
+    button.title = "手机浏览器不支持选择整个文件夹，请多选文件";
+    return;
+  }
+
+  button.textContent = "选择文件夹…";
+}
+
 function boot() {
   // 先把上次保存的自定义规则与智能解析配置装回去，再渲染首屏
   state.ai = loadAiConfig();
@@ -718,6 +741,16 @@ function boot() {
       renderPanes();
     }
   });
+
+  // 窄屏把次级操作收进「更多」，避免九个按钮铺满半屏
+  $("btn-more").addEventListener("click", () => {
+    const panel = $("more-panel");
+    if (!panel) return;
+    const open = panel.classList?.toggle?.("is-open");
+    $("btn-more").setAttribute?.("aria-expanded", String(Boolean(open)));
+  });
+
+  configurePicker();
 
   // 注册 Service Worker：让每次打开都先向网络要最新版（离线时回落到缓存）。
   // 只在支持且是安全上下文时尝试，失败不影响页面使用。

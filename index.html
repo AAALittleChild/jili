@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
@@ -24,14 +24,19 @@
     <section class="toolbar">
       <input id="q" type="search" placeholder="试试：去年的发票 / 大于100MB的视频 / 工资流水" autocomplete="off" />
       <button id="btn-search" class="primary">检索</button>
-      <button id="btn-sample">加载示例</button>
       <button id="btn-pick">选择本地目录…</button>
-      <button id="btn-export">导出报告</button>
-      <button id="btn-dup">查重复</button>
-      <button id="btn-rules">规则</button>
-      <button id="btn-replay">过程</button>
-      <button id="btn-content">抽正文</button>
-      <button id="btn-ai">智能解析</button>
+      <button id="btn-more" class="only-narrow" aria-expanded="false">更多</button>
+
+      <div id="more-panel" class="toolbar-extra">
+        <button id="btn-sample">加载示例</button>
+        <button id="btn-export">导出报告</button>
+        <button id="btn-dup">查重复</button>
+        <button id="btn-rules">规则</button>
+        <button id="btn-replay">过程</button>
+        <button id="btn-content">抽正文</button>
+        <button id="btn-ai">智能解析</button>
+      </div>
+
       <input id="dir-input" type="file" webkitdirectory multiple hidden />
     </section>
 
