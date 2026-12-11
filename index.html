@@ -48,6 +48,9 @@
       <h2>智能解析（可选）
         <small>只把「查询文本」发给模型；文件名、路径、文件内容一概不发送。不填也能正常检索。</small>
       </h2>
+      <input id="ai-search" type="search" placeholder="搜索厂商或分类：千问 / 海外 / deepseek" autocomplete="off" />
+      <div id="ai-providers" class="ai-provider-box"></div>
+
       <div class="ai-grid">
         <label>接口地址<input id="ai-base" placeholder="https://api.deepseek.com/v1" autocomplete="off" /></label>
         <label>模型<input id="ai-model" placeholder="deepseek-chat" autocomplete="off" /></label>

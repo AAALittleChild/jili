@@ -488,4 +488,29 @@ export function duplicateHint({ source = "", hasBlobs = false, restored = false 
   return "还没有可用的文件内容，请先选择本地目录。";
 }
 
+/**
+ * 服务商预设列表：点一下就把地址与模型填好。
+ * @param {object[]} providers
+ * @param {string} [selectedId]
+ * @returns {string}
+ */
+export function renderProviders(providers, selectedId = "") {
+  const list = Array.isArray(providers) ? providers : [];
+  if (list.length === 0) {
+    return `<p class="ai-empty">没有匹配的厂商，可以直接手填下面的地址与模型名。</p>`;
+  }
+
+  const items = list
+    .map((provider) => {
+      const picked = provider.id === selectedId ? " is-picked" : "";
+      return `<button class="ai-provider${picked}" data-provider="${escapeHtml(provider.id)}" title="${escapeHtml(provider.baseUrl)}">
+  <span class="ai-provider-name">${escapeHtml(provider.name)}</span>
+  <span class="ai-provider-model">${escapeHtml(provider.model)}</span>
+</button>`;
+    })
+    .join("");
+
+  return `<div class="ai-providers">${items}</div>`;
+}
+
 export { LEVEL_WEIGHT, TYPE_LABEL };

@@ -49,6 +49,7 @@
 14. **有评测数字**：`npm run evaluate` 生成 [docs/EVALUATION.md](./docs/EVALUATION.md)，对比文件名基线（Recall@5 0.71）与迹理完整管线（1.00）
 15. **正文检索（可选）**：点「抽正文」后在**本机**解析 txt/md/csv/json/html/源码 与 docx/pptx/xlsx，正文参与检索并在理由里标「正文命中」
 16. **智能解析（可选）**：填自己的 API Key 后，模型只把「查询文本」翻译成结构化条件（如「上个月的住宿发票」→ 2025 年 · 11 月 · 类型 pdf · 关键词 住宿）；**文件内容、文件名、路径一概不发送**，解析失败自动回退本地规则
+17. **20 个模型服务商预设**：通义、DeepSeek、Kimi、混元、MiniMax、阶跃、百川、零一、智谱、豆包、硅基流动、OpenRouter、OpenAI、Gemini、Groq、Together、Mistral、Perplexity、Cerebras、Fireworks——设置里可搜索厂商或分类，点一下自动填地址与模型
 
 ## 智能解析的数据边界（硬约束）
 

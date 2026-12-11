@@ -428,6 +428,62 @@ code {
 
 .ai-check { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
 
+/* 服务商预设 */
+.ai-provider-box { margin: 8px 0 12px; }
+
+#ai-search {
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #0f1620;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.ai-providers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.ai-provider {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #121a24;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ai-provider:hover { border-color: var(--accent); }
+
+.ai-provider.is-picked {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.ai-provider-name { color: var(--text); font-size: 12px; }
+
+.ai-provider-model {
+  color: var(--muted);
+  font-size: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.ai-empty { margin: 0; color: var(--muted); font-size: 12px; }
+
+
 .ai-chip { color: var(--cyber-300, #9ad8ff); }
 
 .rules-errors {

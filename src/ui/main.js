@@ -14,6 +14,8 @@ import {
   buildQueryPrompt,
   parseAiResponse,
   describeAiParsed,
+  filterProviders,
+  getProvider,
 } from "../core/index.js";
 import { SAMPLE_FILES } from "../core/sample.js";
 import { classify } from "../core/rules.js";
@@ -29,6 +31,7 @@ import {
   renderDuplicates,
   duplicateHint,
   renderReplay,
+  renderProviders,
 } from "./view.js";
 import { pickDirectory, supportsDirectoryPicker, filesFromInput, isMobileBrowser } from "./adapters.js";
 import { nextIndex, clampIndex } from "./keys.js";
@@ -58,6 +61,8 @@ const state = {
   // 智能解析配置与最近一次的解析说明（默认值内联，避免和常量声明顺序耦合）
   ai: { baseUrl: "", model: "", apiKey: "", enabled: false },
   aiNote: "",
+  // 当前选中的服务商预设（只影响界面高亮）
+  aiProvider: null,
   // 上一次「真正扫描出来」的清单，用来算增量（示例数据不算扫描基线）
   scanBase: null,
 };
@@ -182,6 +187,12 @@ async function requestAiParse(query) {
   return parsed;
 }
 
+function renderProviderList(query = "") {
+  const box = $("ai-providers");
+  if (!box) return;
+  box.innerHTML = renderProviders(filterProviders(query), state.aiProvider ?? "");
+}
+
 function toggleAiPanel() {
   const panel = $("ai");
   if (!panel) return;
@@ -192,7 +203,20 @@ function toggleAiPanel() {
   $("ai-model").value = state.ai.model ?? "";
   $("ai-key").value = state.ai.apiKey ?? "";
   $("ai-enabled").checked = Boolean(state.ai.enabled);
+  $("ai-search").value = "";
+  renderProviderList("");
   showAiStatus("");
+}
+
+/** 点某个厂商预设：把地址与模型填进表单，光标留给 Key */
+function applyProvider(id) {
+  const provider = getProvider(id);
+  if (!provider) return;
+  state.aiProvider = provider.id;
+  $("ai-base").value = provider.baseUrl;
+  $("ai-model").value = provider.model;
+  renderProviderList($("ai-search").value ?? "");
+  showAiStatus(`已填入 ${provider.name}，请补充 API Key`);
 }
 
 function showAiStatus(message) {
@@ -628,6 +652,12 @@ function boot() {
   $("btn-rules").addEventListener("click", toggleRulesPanel);
   $("btn-ai").addEventListener("click", toggleAiPanel);
   $("btn-ai-save").addEventListener("click", saveAiSettings);
+  $("ai-search").addEventListener("input", (event) => renderProviderList(event.target.value ?? ""));
+  $("ai-providers").addEventListener("click", (event) => {
+    const button = event.target.closest?.("[data-provider]");
+    if (!button) return;
+    applyProvider(button.getAttribute("data-provider"));
+  });
   $("btn-replay").addEventListener("click", () => {
     state.showReplay = !state.showReplay;
     renderReplayPanel();
