@@ -21,6 +21,24 @@
     <link rel="stylesheet" href="./src/ui/styles.css" />
   </head>
   <body>
+    <button id="btn-menu" class="fab" aria-expanded="false" aria-controls="menu" aria-label="打开功能菜单">
+      <span aria-hidden="true">☰</span>
+    </button>
+
+    <div id="menu-backdrop" class="menu-backdrop" hidden></div>
+
+    <nav id="menu" class="menu-panel" aria-label="功能菜单" hidden>
+      <p class="menu-title">功能</p>
+      <button id="btn-sample">加载示例</button>
+      <button id="btn-export">导出报告</button>
+      <button id="btn-dup">查重复</button>
+      <button id="btn-content">抽正文</button>
+      <button id="btn-rules" aria-expanded="false" aria-controls="rules">规则</button>
+      <button id="btn-replay" aria-expanded="false" aria-controls="replay">过程</button>
+      <button id="btn-ai" aria-expanded="false" aria-controls="ai">智能解析</button>
+      <button id="btn-help" aria-expanded="false" aria-controls="help">帮助</button>
+    </nav>
+
     <header class="top">
       <div>
         <h1>迹理</h1>
@@ -40,18 +58,6 @@
       <button id="btn-search" class="primary">检索</button>
       <button id="btn-pick">选择文件（多选）</button>
       <button id="btn-pick-dir" hidden>选文件夹…</button>
-      <button id="btn-more" class="only-narrow" aria-expanded="false" aria-controls="more-panel">更多</button>
-
-      <div id="more-panel" class="toolbar-extra">
-        <button id="btn-sample">加载示例</button>
-        <button id="btn-export">导出报告</button>
-        <button id="btn-dup">查重复</button>
-        <button id="btn-rules" aria-expanded="false" aria-controls="rules">规则</button>
-        <button id="btn-replay" aria-expanded="false" aria-controls="replay">过程</button>
-        <button id="btn-content">抽正文</button>
-        <button id="btn-ai" aria-expanded="false" aria-controls="ai">智能解析</button>
-        <button id="btn-help" aria-expanded="false" aria-controls="help">帮助</button>
-      </div>
 
       <input id="file-input" type="file" multiple hidden />
       <input id="dir-input" type="file" webkitdirectory hidden />

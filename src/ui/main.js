@@ -865,11 +865,36 @@ function boot() {
   });
 
   // 窄屏把次级操作收进「更多」，避免九个按钮铺满半屏
-  $("btn-more").addEventListener("click", () => {
-    const panel = $("more-panel");
-    if (!panel) return;
-    const open = panel.classList?.toggle?.("is-open");
-    $("btn-more").setAttribute?.("aria-expanded", String(Boolean(open)));
+  // 左上角 ≡ 悬浮菜单：收纳所有次级功能
+  const closeMenu = () => {
+    const menu = $("menu");
+    const backdrop = $("menu-backdrop");
+    if (menu) menu.hidden = true;
+    if (backdrop) backdrop.hidden = true;
+    setExpanded("btn-menu", false);
+    $("btn-menu").setAttribute?.("aria-label", "打开功能菜单");
+  };
+
+  const openMenu = () => {
+    const menu = $("menu");
+    const backdrop = $("menu-backdrop");
+    if (menu) menu.hidden = false;
+    if (backdrop) backdrop.hidden = false;
+    setExpanded("btn-menu", true);
+    $("btn-menu").setAttribute?.("aria-label", "关闭功能菜单");
+  };
+
+  $("btn-menu").addEventListener("click", () => {
+    const isOpen = $("menu").hidden === false;
+    if (isOpen) closeMenu();
+    else openMenu();
+  });
+
+  $("menu-backdrop").addEventListener("click", closeMenu);
+
+  // 点菜单里的任何一项，执行完顺手把菜单收起来
+  $("menu").addEventListener("click", (event) => {
+    if (event.target.closest?.("button")) closeMenu();
   });
 
   configurePicker();

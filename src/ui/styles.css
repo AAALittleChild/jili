@@ -1,4 +1,4 @@
-:root {
+﻿:root {
   /* 告诉浏览器：本页是深色主题，表单控件与滚动条按深色渲染 */
   color-scheme: dark;
 
@@ -58,6 +58,64 @@ h1 {
   white-space: nowrap;
 }
 
+/* 左上角悬浮菜单（≡） */
+.fab {
+  position: fixed;
+  top: max(14px, env(safe-area-inset-top));
+  left: max(14px, env(safe-area-inset-left));
+  z-index: 60;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #141a24e6;
+  color: var(--text);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+
+.fab:hover { border-color: var(--accent); }
+
+.menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  background: #00000080;
+  border: 0;
+}
+
+.menu-panel {
+  position: fixed;
+  top: calc(max(14px, env(safe-area-inset-top)) + 52px);
+  left: max(14px, env(safe-area-inset-left));
+  z-index: 61;
+  width: min(236px, calc(100vw - 36px));
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #161d28;
+  box-shadow: 0 18px 50px #000000b3;
+}
+
+.menu-panel button { width: 100%; text-align: left; }
+
+.menu-title {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+
+/* 给左下角的 ≡ 让出空间，标题不会被压住 */
+.top { padding-left: 52px; }
+
 .toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -65,29 +123,6 @@ h1 {
   margin-bottom: 12px;
 }
 
-/* 「更多」里的次级操作：宽屏平铺，窄屏收进面板 */
-.toolbar-extra {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  flex-basis: 100%;
-}
-
-.only-narrow { display: none; }
-
-@media (max-width: 720px) {
-  .only-narrow { display: inline-block; }
-
-  .toolbar-extra { display: none; }
-  .toolbar-extra.is-open {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-    margin-top: 4px;
-  }
-
-  .toolbar-extra button { width: 100%; }
-}
 
 input[type="search"] {
   flex: 1 1 320px;

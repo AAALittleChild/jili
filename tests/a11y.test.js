@@ -82,7 +82,7 @@ test("状态提示是 live region（读屏能听到结果变化）", () => {
 
 test("每个面板开关都声明了 aria-expanded 与 aria-controls", () => {
   for (const [buttonId, panelId] of [
-    ["btn-more", "more-panel"],
+    ["btn-menu", "menu"],
     ["btn-rules", "rules"],
     ["btn-replay", "replay"],
     ["btn-ai", "ai"],

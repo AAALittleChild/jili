@@ -118,18 +118,17 @@ test("手机上「选文件夹」入口被隐藏（避免点了没反应）", ()
   assert.equal(getById("btn-pick-dir").hidden, true, "手机上不该露出选文件夹");
 });
 
-test("「更多」面板默认可开合", () => {
-  const panel = getById("more-panel");
-  const more = getById("btn-more");
+test("左上角 ≡ 菜单可以开合", () => {
+  const menu = getById("menu");
+  const button = getById("btn-menu");
+  menu.hidden = true;
 
-  assert.equal(panel.classList.contains("is-open"), false, "默认收起");
+  button.handlers.click[0]();
+  assert.equal(menu.hidden, false, "点一下应展开");
+  assert.equal(button.getAttribute("aria-expanded"), "true", "应更新 aria-expanded");
 
-  more.handlers.click[0]();
-  assert.equal(panel.classList.contains("is-open"), true, "点一下应展开");
-  assert.equal(more.getAttribute("aria-expanded"), "true", "应更新 aria-expanded");
-
-  more.handlers.click[0]();
-  assert.equal(panel.classList.contains("is-open"), false, "再点应收起");
+  button.handlers.click[0]();
+  assert.equal(menu.hidden, true, "再点应收起");
 });
 
 console.log(`\n${pass} passed, ${failures.length} failed`);
