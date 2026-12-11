@@ -107,6 +107,12 @@ export function findSimilar(files, target, options = {}) {
   const total = Math.max(1, list.length);
   const targetVector = weightedVector(targetRaw, df, total);
 
+  // 「pdf」「download」这类类型/位置词几乎人人都有，参与打分但不当成"共同点"展示
+  const lowInfo = new Set([
+    ...tokenize(TYPE_LABEL[target?.type] ?? ""),
+    ...tokenize(target?.location ?? ""),
+  ]);
+
   const scored = [];
   for (const file of list) {
     if (!file || file.id === target.id) continue;
@@ -116,12 +122,12 @@ export function findSimilar(files, target, options = {}) {
     const score = cosine(targetVector, vector);
     if (score <= 0) continue;
 
-    // 共同词也按 IDF 从高到低排：先展示"最有辨识度"的共同点
+    // 共同词按 IDF 从高到低排：先展示"最有辨识度"的共同点
     const sharedTokens = [...targetRaw.keys()]
-      .filter((token) => raw.has(token))
+      .filter((token) => raw.has(token) && !lowInfo.has(token))
       .sort((a, b) => idfOf(df.get(b) ?? 1, total) - idfOf(df.get(a) ?? 1, total));
 
-    scored.push({ file, score, sharedTokens });
+    scored.push({ file, score, sharedTokens, lowInfoOnly: sharedTokens.length === 0 });
   }
 
   return scored

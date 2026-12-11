@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 视图层：纯字符串渲染，不碰 DOM、不依赖浏览器。
  * 这样「界面渲染成什么样」也能在 Node 里被断言，而不是只能靠肉眼看。
  */
@@ -27,6 +27,18 @@ function metaOf(file) {
 function sizeText(sizeKB) {
   const kb = Number(sizeKB) || 0;
   return kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${Math.round(kb)} KB`;
+}
+
+/**
+ * 相似文件的「共同点」文案。
+ * 只剩类型/位置这类人人皆有的词时，如实说明，而不是把「pdf」当成发现。
+ * @param {{sharedTokens?:string[]}} item
+ * @returns {string}
+ */
+export function sharedText(item) {
+  const tokens = Array.isArray(item?.sharedTokens) ? item.sharedTokens : [];
+  if (tokens.length > 0) return `共同词：${tokens.join("、")}`;
+  return "仅类型或位置相同";
 }
 
 /**
@@ -140,7 +152,7 @@ function renderSimilarBlock(similar) {
     <button class="sim-item" data-id="${escapeHtml(item.file.id)}" title="点一下看这个文件">
       <span class="sim-name">${escapeHtml(item.file.name)}</span>
       <span class="sim-score">${Number(item.score ?? 0).toFixed(2)}</span>
-      <span class="sim-shared">共同：${item.sharedTokens.map((t) => escapeHtml(t)).join(" ")}</span>
+      <span class="sim-shared">${sharedText(item)}</span>
     </button>
   </li>`,
     )
@@ -184,6 +196,7 @@ export function renderReport({
   timeline = null,
   duplicates = null,
   similar = null,
+  version = "",
 }) {
   const stats = computeStats(files);
   const lines = [];
@@ -256,15 +269,13 @@ export function renderReport({
     lines.push(`以「${similar.target?.name ?? ""}」为参照：`);
     similar.items.forEach((item) => {
       lines.push(`  · ${item.file.name}  相似度 ${Number(item.score ?? 0).toFixed(2)}`);
-      if ((item.sharedTokens ?? []).length > 0) {
-        lines.push(`    共同词：${item.sharedTokens.join("、")}`);
-      }
+      lines.push(`    ${sharedText(item)}`);
     });
   }
   lines.push("");
 
   lines.push("-".repeat(48));
-  lines.push(`  说明：本报告由端侧规则与检索生成，未上传任何文件内容。`);
+  lines.push(version ? `  说明：本报告由端侧规则与检索生成，未上传任何文件内容。生成版本 ${version}。` : `  说明：本报告由端侧规则与检索生成，未上传任何文件内容。`);
   lines.push(rule);
 
   return lines.join("\n");
@@ -284,6 +295,7 @@ export function renderReportHtml({
   timeline = null,
   duplicates = null,
   similar = null,
+  version = "",
 }) {
   const stats = computeStats(files);
   const list = Array.isArray(results) ? results : [];
@@ -360,7 +372,7 @@ export function renderReportHtml({
   查询：<b>${escapeHtml(query || "（未指定，仅统计）")}</b> ·
   生成时间：<b>${escapeHtml(generatedAt.toLocaleString("zh-CN"))}</b> ·
   扫描文件：<b>${stats.total}</b> 个 ·
-  命中：<b>${list.length}</b> 项
+  命中：<b>${list.length}</b> 项${version ? ` · 生成版本：<b>${escapeHtml(version)}</b>` : ""}
 </div>
 
 <div class="stats">
@@ -430,9 +442,7 @@ ${rows}
           .map(
             (item) =>
               `<li><b>${escapeHtml(item.file.name)}</b> <span>${Number(item.score ?? 0).toFixed(2)}</span>${
-                (item.sharedTokens ?? []).length > 0
-                  ? `<em>共同词：${escapeHtml(item.sharedTokens.join("、"))}</em>`
-                  : ""
+                `<em>${escapeHtml(sharedText(item))}</em>`
               }</li>`,
           )
           .join("")}</ul>`;

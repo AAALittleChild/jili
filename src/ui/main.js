@@ -794,6 +794,7 @@ function boot() {
       timeline: state.timeline,
       duplicates: state.duplicates,
       similar: state.similar,
+      version: VERSION,
     });
     const blob = new Blob([html], { type: "text/html;charset=utf-8" });
     const url = URL.createObjectURL(blob);

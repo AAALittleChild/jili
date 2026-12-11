@@ -77,7 +77,10 @@ test("点开一个文件，右侧出现相似文件并说明共同词", () => {
 
   assert.ok(evidence.includes("相似文件"), `应出现相似文件区块，实际 ${evidence.slice(0, 160)}`);
   assert.ok(evidence.includes("护照_信息页.jpg"), "护照应与身份证相似");
-  assert.ok(evidence.includes("共同："), "应说明共同命中的词");
+  assert.ok(
+    evidence.includes("共同词：") || evidence.includes("仅类型或位置相同"),
+    `应说明相似的原因，实际 ${evidence.slice(-200)}`,
+  );
 });
 
 test("点相似项可以切换过去", () => {
