@@ -4,14 +4,18 @@
 
 ## 一句话进度
 
-**路线图全部完成，已上线。** https://aaalittlechild.github.io/jili/ ，页脚显示 `v2026.12.11-1`。
-**183 条断言全绿**、16/16 模块可加载；评测：文件名基线 Recall@5 0.71 → 完整管线 1.00。
+**功能完整、已上线。** https://aaalittlechild.github.io/jili/ ，页脚显示 `v2026.12.11-21`。
+**331 条断言全绿**、25/25 模块可加载；评测：文件名基线 Recall@5 0.71 → 完整管线 1.00；
+性能：4000 文件约 20 ms/次；正文检索已支持 **PDF**（自托管 pdf.js 懒加载）。
+细节见 [当前进度.md](./当前进度.md)。
 
 ## 已完成
 
 | 模块 | 状态 | 证据 |
 |---|---|---|
 | 内核（分词/规则/BM25/检索/解释） | ✅ | `node tests/core.test.js` → 22 passed |
+| PDF 正文抽取（自托管 pdf.js） | ✅ | `pdfText.test.js` 8 + `ui.pdf.test.js` 2（真 pdf.js 解析现场生成的 PDF） |
+| 命中词高亮 / 最近搜索 / IDF 相似度 | ✅ | `highlight_history.test.js` 6 + `idf.test.js` 3 |
 | 时间轴（年份选择栏 + 12 槽位 + 开方缩放） | ✅ | `timeline.test.js` 9 + `view.test.js` 6 + `ui.timeline.test.js` 3 |
 | 自定义敏感规则（优先级 / 校验 / 本地保存） | ✅ | `view.test.js` 3 + `ui.rules.test.js` 5 |
 | 检索过程回放 | ✅ | `view.test.js` 2 + `ui.replay.test.js` 4 |
