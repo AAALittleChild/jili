@@ -150,7 +150,15 @@ export async function extractTextFromBytes(bytes, name, options = {}) {
     raw = parts.slice(0, 40).map((part) => stripMarkup(decodeText(entries.get(part)))).join(" ");
     kind = "ooxml";
   } else if (ext === "pdf") {
-    return { text: "", kind: "unsupported", reason: "PDF 正文需要专门的解析库，本项目暂不支持" };
+    if (typeof options.pdfExtract === "function") {
+      const result = await options.pdfExtract(data);
+      return result;
+    }
+    return {
+      text: "",
+      kind: "unsupported",
+      reason: "当前没有加载 PDF 解析器（点「抽正文」时会自动加载）",
+    };
   } else {
     return { text: "", kind: "unsupported", reason: `暂不支持 .${ext || "未知"} 类型的正文抽取` };
   }

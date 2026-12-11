@@ -1,6 +1,6 @@
 # 迹理 · jiili
 
-**在线体验：[aaalittlechild.github.io/jili](https://aaalittlechild.github.io/jili/)** ｜ 零依赖、无构建、断网可跑
+**在线体验：[aaalittlechild.github.io/jili](https://aaalittlechild.github.io/jili/)** ｜ 零 npm 依赖、无构建步骤、断网可跑
 
 [![test](https://github.com/AAALittleChild/jili/actions/workflows/test.yml/badge.svg)](https://github.com/AAALittleChild/jili/actions/workflows/test.yml)
 
@@ -47,7 +47,7 @@
 12. **检索过程可回放**：点「过程」能看到查询解析 → 扩展词 → 属性过滤 → 相关性过滤 → 排序截断，每一步还剩多少候选
 13. **自定义敏感规则**：点「规则」自己加「L4 门禁卡」这类规则，优先于内建规则，只存在本机
 14. **有评测数字**：`npm run evaluate` 生成 [docs/EVALUATION.md](./docs/EVALUATION.md)，对比文件名基线（Recall@5 0.71）与迹理完整管线（1.00）
-15. **正文检索（可选）**：点「抽正文」后在**本机**解析 txt/md/csv/json/html/源码 与 docx/pptx/xlsx，正文参与检索并在理由里标「正文命中」
+15. **正文检索（可选）**：点「抽正文」后在**本机**解析 txt/md/csv/json/html/源码、docx/pptx/xlsx **以及 PDF**，正文参与检索并在理由里标「正文命中」
 16. **智能解析（可选）**：填自己的 API Key 后，模型只把「查询文本」翻译成结构化条件（如「上个月的住宿发票」→ 2025 年 · 11 月 · 类型 pdf · 关键词 住宿）；**文件内容、文件名、路径一概不发送**，解析失败自动回退本地规则
 17. **20 个模型服务商预设**：通义、DeepSeek、Kimi、混元、MiniMax、阶跃、百川、零一、智谱、豆包、硅基流动、OpenRouter、OpenAI、Gemini、Groq、Together、Mistral、Perplexity、Cerebras、Fireworks——设置里可搜索厂商或分类，点一下自动填地址与模型
 
@@ -74,8 +74,9 @@
 |---|---|
 | 解析位置 | 全部在本机浏览器内存里完成，**零网络请求** |
 | 存储 | **不写 IndexedDB / 不落盘**，关掉页面即消失 |
-| 范围 | 单次最多 300 个文件、单个 ≤ 8MB，超出会如实报告 |
-| PDF | **不支持**（需要 pdf.js 这类依赖，与"零依赖"冲突）；界面上会明说，而不是假装抽到了 |
+| 范围 | 单次最多 1500 个文件、单个 ≤ 8MB，超出会如实报告 |
+| **PDF** | **支持**（自托管 pdf.js，见 `vendor/pdfjs/`）：按需懒加载，只解析文字层，扫描件会如实说"没有可提取的文字" |
+| 老格式 `.doc` / `.xls` | 不支持（二进制 OLE 格式） |
 | 失败 | 分成「抽到 / 不支持 / 读取失败」三类如实计数，不把失败算成成功 |
 
 也可以点「选择本地目录」读你自己电脑上的文件夹（Chrome / Edge）。

@@ -40,6 +40,7 @@ import {
   renderHistory,
 } from "./view.js";
 import { pickDirectory, supportsDirectoryPicker, filesFromInput, isMobileBrowser } from "./adapters.js";
+import { extractPdfFromBrowser } from "./pdfjs.js";
 import { nextIndex, clampIndex } from "./keys.js";
 import { VERSION } from "../version.js";
 import { diffScans, toSnapshot, loadSnapshot, saveSnapshot } from "./persist.js";
@@ -619,8 +620,12 @@ async function runContentIndex() {
 
       try {
         const bytes = new Uint8Array(await blob.arrayBuffer());
-        const result = await extractTextFromBytes(bytes, file.name, { inflateRaw: inflateRawBrowser });
-        if (result.kind === "text" || result.kind === "ooxml") {
+        const result = await extractTextFromBytes(bytes, file.name, {
+          inflateRaw: inflateRawBrowser,
+          // PDF 解析器按需加载：没有 PDF 就不会下载这 1.8MB
+          pdfExtract: extractPdfFromBrowser,
+        });
+        if (result.kind === "text" || result.kind === "ooxml" || result.kind === "pdf") {
           contents.set(file.id, result.text);
           ok += 1;
         } else {
