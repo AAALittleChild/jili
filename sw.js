@@ -10,7 +10,10 @@ const CACHE = "jiili-v1";
 const ASSETS = [
   "./",
   "./index.html",
-  "./manifest.webmanifest",
+  "./manifest.json",
+  "./public/icon-192.png",
+  "./public/icon-512.png",
+  "./public/icon-180.png",
   "./src/version.js",
   "./src/ui/styles.css",
   "./src/ui/main.js",

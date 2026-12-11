@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 发布相关测试：版本号格式、Service Worker 的缓存清单是否指向真实存在的文件。
  *
  * 最后一条很重要——清单里写错一个路径，SW 安装就会整体失败（addAll 是全有或全无），
@@ -61,6 +61,28 @@ test("index.html: 页脚有版本位，入口脚本存在", () => {
   const html = readFileSync(join(ROOT, "index.html"), "utf8");
   assert.ok(html.includes('id="version"'), "页脚应有版本位");
   assert.ok(html.includes('src="./src/ui/main.js"'), "入口脚本路径应正确");
+});
+
+test("manifest: 提供 192 与 512 的 PNG 图标（否则 Chrome 不提供安装入口）", () => {
+  const manifest = JSON.parse(readFileSync(join(ROOT, "manifest.json"), "utf8"));
+  const icons = Array.isArray(manifest.icons) ? manifest.icons : [];
+
+  const png192 = icons.find((icon) => icon.sizes === "192x192" && icon.type === "image/png");
+  const png512 = icons.find((icon) => icon.sizes === "512x512" && icon.type === "image/png");
+
+  assert.ok(png192, "缺少 192x192 PNG 图标");
+  assert.ok(png512, "缺少 512x512 PNG 图标");
+
+  for (const icon of [png192, png512]) {
+    const file = join(ROOT, icon.src.replace(/^\.\//, ""));
+    assert.ok(existsSync(file), `图标文件不存在：${icon.src}`);
+  }
+});
+
+test("index.html: 有 iOS 的 apple-touch-icon", () => {
+  const html = readFileSync(join(ROOT, "index.html"), "utf8");
+  assert.ok(html.includes('rel="apple-touch-icon"'), "iOS 添加到主屏幕需要 apple-touch-icon");
+  assert.ok(html.includes("icon-180.png"), "应指向 180x180 的图标");
 });
 
 console.log(`\n${pass} passed, ${failures.length} failed`);
