@@ -2,7 +2,7 @@
  * 时间轴聚合：把文件按「年 → 月」归堆，并统计每月的等级分布。
  * 纯函数，不含任何渲染，便于在 Node 里测。
  */
-import { classify } from "./rules.js";
+import { classifyFile } from "./rules.js";
 
 const DATE_RE = /^(\d{4})-(\d{2})/;
 
@@ -28,7 +28,7 @@ export function buildTimeline(files) {
 
     const bucket = months.get(month);
     bucket.count += 1;
-    const level = classify(file.name, file.path).level;
+    const level = classifyFile(file).level;
     bucket.levels[level] += 1;
   }
 

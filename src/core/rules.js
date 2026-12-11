@@ -131,11 +131,48 @@ export function setCustomRules(rules) {
         )
         .map((rule) => ({ level: rule.level, words: rule.words.map(String) }))
     : [];
+  // 规则变了，先前的分类缓存必须作废
+  rulesVersion += 1;
+  classifyCache = new WeakMap();
 }
 
 /** 当前生效的自定义规则 */
 export function getCustomRules() {
   return customRules;
+}
+
+/** 规则版本号：缓存用来判断是否失效 */
+let rulesVersion = 0;
+
+export function getRulesVersion() {
+  return rulesVersion;
+}
+
+/** 按文件对象缓存分类结果，避免每次检索都重新跑正则 */
+let classifyCache = new WeakMap();
+
+/**
+ * 带缓存的 classify。缓存键是「文件对象 + 文件名/路径 + 规则版本」，
+ * 任何一项变了都会重算。
+ * @param {{name?:string, path?:string}} file
+ * @returns {{level:string, rule:string|null, tags:string[]}}
+ */
+export function classifyFile(file) {
+  const name = file?.name ?? "";
+  const path = file?.path ?? "";
+  const signature = `${name}\u0000${path}\u0000${rulesVersion}`;
+
+  if (file && typeof file === "object") {
+    const cached = classifyCache.get(file);
+    if (cached && cached.signature === signature) return cached.meta;
+  }
+
+  const meta = classify(name, path);
+
+  if (file && typeof file === "object") {
+    classifyCache.set(file, { signature, meta });
+  }
+  return meta;
 }
 
 /**

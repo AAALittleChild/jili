@@ -8,7 +8,7 @@
  * 结果里带回 matchedTokens 与 reason，界面不需要再猜「它为什么排第一」。
  */
 import { normalize, tokenize, expand, parseQuery } from "./text.js";
-import { classify, TYPE_LABEL, LEVEL_WEIGHT } from "./rules.js";
+import { classifyFile, TYPE_LABEL, LEVEL_WEIGHT } from "./rules.js";
 import { buildIndex, bm25Score } from "./bm25.js";
 import { mergeParsed } from "./aiQuery.js";
 
@@ -34,6 +34,26 @@ function docTokens(file, meta, contentText = "") {
 
 /** 正文 token 的上限：够用即可，避免大文件把索引拖垮 */
 const MAX_CONTENT_TOKENS = 400;
+
+/** 元数据 token 按文件对象缓存：检索时不必重复分词 */
+const baseTokenCache = new WeakMap();
+
+function baseTokensCached(file, meta) {
+  const signature = [
+    file.name ?? "",
+    file.location ?? "",
+    file.type ?? "",
+    meta.level,
+    meta.tags.join(","),
+  ].join("\u0000");
+
+  const cached = baseTokenCache.get(file);
+  if (cached && cached.signature === signature) return cached.tokens;
+
+  const tokens = docTokens(file, meta);
+  baseTokenCache.set(file, { signature, tokens });
+  return tokens;
+}
 
 /** 规则相关度：等级本身给基础分，命中用户查询的语义类别再拉高 */
 function ruleScore(meta, parsed) {
@@ -90,7 +110,7 @@ const CONSTRAINT_LABELS = {
  * @returns {{results:object[], stages:object[], note:string|null}}
  */
 function execute(list, parsed, terms, limit, contents) {
-  const metaOf = new Map(list.map((file) => [file.id, classify(file.name, file.path)]));
+  const metaOf = new Map(list.map((file) => [file.id, classifyFile(file)]));
 
   /** 正文：支持 Map 或普通对象；没有就返回空串 */
   const contentOf = (file) => {
@@ -121,7 +141,7 @@ function execute(list, parsed, terms, limit, contents) {
   }
 
   // 元数据 token 与正文 token 分开记，用于判断「这条是正文命中的吗」
-  const baseTokens = new Map(pool.map((file) => [file.id, docTokens(file, metaOf.get(file.id))]));
+  const baseTokens = new Map(pool.map((file) => [file.id, baseTokensCached(file, metaOf.get(file.id))]));
   const contentOnly = new Map();
   const tokenArr = new Map();
 
