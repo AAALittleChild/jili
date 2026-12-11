@@ -25,6 +25,16 @@
       <span aria-hidden="true">☰</span>
     </button>
 
+    <button id="btn-theme" class="fab theme-toggle" type="button" data-target="light" aria-label="切换到浅色" title="切换到浅色">
+      <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="4.2"></circle>
+        <path d="M12 2.5v2.2M12 19.3v2.2M4.3 4.3l1.6 1.6M18.1 18.1l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.3 19.7l1.6-1.6M18.1 5.9l1.6-1.6"></path>
+      </svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"></path>
+      </svg>
+    </button>
+
     <div id="menu-backdrop" class="menu-backdrop" hidden></div>
 
     <nav id="menu" class="menu-panel" aria-label="功能菜单" hidden>
@@ -194,7 +204,6 @@
       <span>内核：分词 → 规则 → BM25 → 属性过滤 → 融合排序</span>
       <span id="engine-state">本地索引已就绪</span>
       <span id="version" class="version"></span>
-      <button id="btn-theme" class="chip" type="button" aria-pressed="false">浅色</button>
     </footer>
 
     <script type="module" src="./src/ui/main.js"></script>

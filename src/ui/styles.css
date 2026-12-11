@@ -283,6 +283,20 @@ h1 {
   border-left: 1px solid var(--line);
 }
 
+/* 右上角固定主题键：与左上角 ≡ 对称；层级低于菜单遮罩，不破坏模态 */
+.theme-toggle {
+  right: max(14px, env(safe-area-inset-right));
+  left: auto;
+  z-index: 40;
+  border-radius: 50%;
+}
+
+.theme-toggle svg { display: none; width: 20px; height: 20px; }
+.theme-toggle .icon-sun { color: var(--l3); }
+.theme-toggle .icon-moon { color: var(--accent); }
+.theme-toggle[data-target="light"] .icon-sun { display: block; }
+.theme-toggle[data-target="dark"] .icon-moon { display: block; }
+
 .menu-title {
   margin: 2px 4px 4px;
   color: var(--muted);
@@ -291,7 +305,7 @@ h1 {
 }
 
 /* 给左下角的 ≡ 让出空间，标题不会被压住 */
-.top { padding-left: 52px; }
+.top { padding-left: 52px; padding-right: 52px; }
 
 .toolbar {
   display: flex;

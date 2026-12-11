@@ -26,6 +26,18 @@ function test(name, fn) {
   }
 }
 
+test("主题开关是右上角固定的日月图标按钮", () => {
+  const button = HTML.slice(HTML.indexOf('id="btn-theme"') - 20, HTML.indexOf('id="btn-theme"') + 600);
+  assert.ok(button.includes("theme-toggle"), "主题按钮应带 theme-toggle 类");
+  assert.ok(button.includes("icon-sun"), "应有太阳图标");
+  assert.ok(button.includes("icon-moon"), "应有月亮图标");
+  assert.ok(button.includes("aria-label"), "图标按钮必须有无障碍名称");
+
+  const rule = CSS.slice(CSS.indexOf(".theme-toggle {"), CSS.indexOf(".theme-toggle {") + 220);
+  assert.ok(/right:/.test(rule), "应固定在右上角");
+  assert.ok(/z-index:\s*40/.test(rule), "层级应低于菜单遮罩(55)，不破坏模态");
+});
+
 test("index.html 里有内联兜底样式，且出现在外链样式之前", () => {
   const inlineIndex = HTML.indexOf("<style>");
   const linkIndex = HTML.indexOf('rel="stylesheet"');

@@ -311,7 +311,16 @@ function writeTheme(mode) {
   }
 }
 
-/** auto 表示「不写 data-theme」，让 CSS 的系统偏好分支生效 */
+/**
+ * auto 表示「不写 data-theme」，让 CSS 的系统偏好分支生效。
+ * 图标显示的是「点下去会变成什么」：当前浅色 → 月亮；当前深色 → 太阳。
+ */
+function isLightTheme(mode) {
+  if (mode === "light") return true;
+  if (mode === "dark") return false;
+  return globalThis.matchMedia?.("(prefers-color-scheme: light)")?.matches ?? false;
+}
+
 function applyTheme(mode) {
   const root = document.documentElement;
   if (root?.dataset) {
@@ -320,9 +329,13 @@ function applyTheme(mode) {
   }
   const button = $("btn-theme");
   if (!button) return;
-  const isLight = mode === "light";
-  button.textContent = isLight ? "深色" : "浅色";
-  button.setAttribute?.("aria-pressed", isLight ? "true" : "false");
+  const light = isLightTheme(mode);
+  const target = light ? "dark" : "light";
+  if (button.dataset) button.dataset.target = target;
+  const label = light ? "切换到深色" : "切换到浅色";
+  button.setAttribute?.("aria-label", label);
+  button.setAttribute?.("title", label);
+  button.setAttribute?.("aria-pressed", light ? "true" : "false");
 }
 
 /** 渲染「检索过程」：只在用户主动展开且有结果时出现 */
@@ -1199,11 +1212,17 @@ function boot() {
   if (themeButton) {
     applyTheme(readTheme());
     themeButton.addEventListener("click", () => {
-      const next = document.documentElement?.dataset?.theme === "light" ? "dark" : "light";
+      // 用按钮上记的目标态，auto 模式下也能正确切换（不能只看 data-theme）
+      const next = themeButton.dataset?.target ?? (document.documentElement?.dataset?.theme === "light" ? "dark" : "light");
       applyTheme(next);
       writeTheme(next);
     });
   }
+
+  // 跟随系统时，系统主题变了要同步图标（手动选过就不打扰）
+  globalThis.matchMedia?.("(prefers-color-scheme: light)")?.addEventListener?.("change", () => {
+    if (readTheme() === "auto") applyTheme("auto");
+  });
 
   $("btn-csv").addEventListener("click", () => {
     // 导出「当前屏幕上这一份」：筛选与排序都已生效，和看到的一致
