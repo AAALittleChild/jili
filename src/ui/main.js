@@ -61,6 +61,10 @@ const state = {
   showReplay: false,
   // 文件 id → 正文（只在内存里，不落盘、不上传）
   contents: new Map(),
+  // 报告要复用的一次计算结果（避免导出时重复跑）
+  timeline: null,
+  duplicates: null,
+  similar: null,
   // 智能解析配置与最近一次的解析说明（默认值内联，避免和常量声明顺序耦合）
   ai: { baseUrl: "", model: "", apiKey: "", enabled: false },
   aiNote: "",
@@ -106,6 +110,11 @@ function renderPanes() {
 
   if (state.selected) {
     const similar = findSimilar(state.files, state.selected.file, { limit: 5 });
+    // 报告要用的「相似文件」：记下参照文件与结果
+    state.similar = {
+      target: state.selected.file,
+      items: Array.isArray(similar) ? similar : (similar.items ?? []),
+    };
     $("evidence").innerHTML = renderEvidence(state.selected, similar);
   } else {
     $("evidence").innerHTML = `<h2>判定证据</h2><p class="empty">点左边任意一条，查看它的等级依据与得分构成。</p>`;
@@ -118,6 +127,7 @@ function render() {
   const timelineSlot = $("timeline");
   if (timelineSlot) {
     const timeline = buildTimeline(state.files);
+    state.timeline = timeline;
     const years = Array.isArray(timeline.years) ? timeline.years : [];
     const fallback = years.length > 0 ? years[years.length - 1].year : null;
     // 选中的年份在新数据里不存在时，回落到最近一年
@@ -355,6 +365,7 @@ async function runDuplicateCheck() {
   setNote("正在比对文件内容…");
   try {
     const result = await findDuplicates(state.files, contentHash, { minSizeKB: 64 });
+    state.duplicates = result;
     slot.innerHTML = renderDuplicates(result);
     const wasted =
       result.totalWastedKB >= 1024
@@ -381,6 +392,8 @@ async function applyScan(files, source, truncated, blobs) {
   state.result = null;
   state.blobs = blobs instanceof Map ? blobs : new Map();
   state.contents = new Map();
+  state.duplicates = null;
+  state.similar = null;
   state.selected = null;
   state.activeIndex = -1;
   state.listLimit = 200;
@@ -664,6 +677,8 @@ function boot() {
     state.suggestion = null;
     state.blobs = new Map();
     state.contents = new Map();
+    state.duplicates = null;
+    state.similar = null;
     state.activeIndex = -1;
     state.listLimit = 200;
     $("q").value = "";
@@ -736,6 +751,9 @@ function boot() {
       files: state.files,
       results: state.result?.results ?? [],
       query: state.query,
+      timeline: state.timeline,
+      duplicates: state.duplicates,
+      similar: state.similar,
     });
     const blob = new Blob([html], { type: "text/html;charset=utf-8" });
     const url = URL.createObjectURL(blob);

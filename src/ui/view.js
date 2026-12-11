@@ -175,7 +175,15 @@ export function computeStats(files) {
  * @param {{files:object[], results:object[], query?:string, generatedAt?:Date}} input
  * @returns {string}
  */
-export function renderReport({ files = [], results = [], query = "", generatedAt = new Date() }) {
+export function renderReport({
+  files = [],
+  results = [],
+  query = "",
+  generatedAt = new Date(),
+  timeline = null,
+  duplicates = null,
+  similar = null,
+}) {
   const stats = computeStats(files);
   const lines = [];
   const rule = "=".repeat(48);
@@ -207,6 +215,53 @@ export function renderReport({ files = [], results = [], query = "", generatedAt
   lines.push("-".repeat(48));
   lines.push(`L4 机密 ${stats.levels.L4} · L3 敏感 ${stats.levels.L3} · L2 一般 ${stats.levels.L2} · L1 安全 ${stats.levels.L1}`);
   lines.push("");
+
+  lines.push("-".repeat(48));
+  lines.push("  三、时间分布");
+  lines.push("-".repeat(48));
+  const years = timeline?.years ?? [];
+  if (years.length === 0) {
+    lines.push("（暂无数据）");
+  } else {
+    years.forEach((year) => {
+      lines.push(`${year.year} 年：${year.count} 个`);
+    });
+  }
+  lines.push("");
+
+  lines.push("-".repeat(48));
+  lines.push("  四、重复文件");
+  lines.push("-".repeat(48));
+  if (!duplicates) {
+    lines.push("（本次未检测。在页面点「查重复」后再导出，这一节才会有内容）");
+  } else if ((duplicates.groups ?? []).length === 0) {
+    lines.push(`已检查 ${duplicates.checkedFiles ?? 0} 个文件，未发现重复。`);
+  } else {
+    lines.push(`发现 ${duplicates.groups.length} 组重复，合计可回收 ${Math.round(duplicates.totalWastedKB ?? 0)} KB`);
+    duplicates.groups.slice(0, 10).forEach((group, index) => {
+      const names = (group.files ?? []).map((file) => file.name).join("、");
+      lines.push(`  ${index + 1}. ${names}`);
+    });
+    if (duplicates.groups.length > 10) lines.push(`  ……另有 ${duplicates.groups.length - 10} 组`);
+  }
+  lines.push("");
+
+  lines.push("-".repeat(48));
+  lines.push("  五、相似文件");
+  lines.push("-".repeat(48));
+  if (!similar || (similar.items ?? []).length === 0) {
+    lines.push("（选中某个文件后，这一节会列出内容相近的文件）");
+  } else {
+    lines.push(`以「${similar.target?.name ?? ""}」为参照：`);
+    similar.items.forEach((item) => {
+      lines.push(`  · ${item.file.name}  相似度 ${Number(item.score ?? 0).toFixed(2)}`);
+      if ((item.sharedTokens ?? []).length > 0) {
+        lines.push(`    共同词：${item.sharedTokens.join("、")}`);
+      }
+    });
+  }
+  lines.push("");
+
   lines.push("-".repeat(48));
   lines.push(`  说明：本报告由端侧规则与检索生成，未上传任何文件内容。`);
   lines.push(rule);
@@ -216,10 +271,19 @@ export function renderReport({ files = [], results = [], query = "", generatedAt
 
 /**
  * 可独立打开的 HTML 报告：样式内联、无外部资源，断网也能看。
- * @param {{files?:object[], results?:object[], query?:string, generatedAt?:Date}} input
+ * @param {{files?:object[], results?:object[], query?:string, generatedAt?:Date,
+ *   timeline?:object|null, duplicates?:object|null, similar?:object|null}} input
  * @returns {string}
  */
-export function renderReportHtml({ files = [], results = [], query = "", generatedAt = new Date() }) {
+export function renderReportHtml({
+  files = [],
+  results = [],
+  query = "",
+  generatedAt = new Date(),
+  timeline = null,
+  duplicates = null,
+  similar = null,
+}) {
   const stats = computeStats(files);
   const list = Array.isArray(results) ? results : [];
 
@@ -271,6 +335,19 @@ export function renderReportHtml({ files = [], results = [], query = "", generat
   .badge.l4 { background:#3a1520; color:var(--l4); } .badge.l3 { background:#33260f; color:var(--l3); }
   .badge.l2 { background:#10303a; color:var(--l2); } .badge.l1 { background:#12301f; color:var(--l1); }
   .empty-row { color:var(--muted); text-align:center; padding:24px; }
+  section { margin-top:28px; }
+  section h2 { font-size:15px; margin:0 0 10px; color:var(--muted); font-weight:600; }
+  .none { margin:0; color:var(--muted); font-size:13px; }
+  .ok { margin:0; color:var(--l1); font-size:13px; }
+  .warn { margin:0 0 10px; color:var(--l3); font-size:13px; }
+  .years { display:flex; flex-wrap:wrap; gap:10px; }
+  .year { padding:10px 14px; background:var(--panel); border:1px solid var(--line); border-radius:10px; }
+  .year b { display:block; font-size:16px; }
+  .year span { color:var(--muted); font-size:12px; }
+  ul.sim { list-style:none; margin:0; padding:0; font-size:13px; }
+  ul.sim li { padding:8px 0; border-bottom:1px solid #1a2331; }
+  ul.sim li span { color:var(--accent); margin-left:8px; font-variant-numeric:tabular-nums; }
+  ul.sim li em { display:block; color:var(--muted); font-size:12px; font-style:normal; margin-top:2px; }
   footer { margin-top:28px; color:var(--muted); font-size:12px; border-top:1px solid var(--line); padding-top:12px; }
 </style>
 </head>
@@ -300,9 +377,79 @@ ${rows}
   </tbody>
 </table>
 
+${renderReportExtrasHtml({ timeline, duplicates, similar })}
+
 <footer>内核：归一化 → 分词 → 同义扩展 → 规则召回 → BM25 → 属性过滤 → 融合排序。每一条结果都可追溯。</footer>
 </body>
 </html>`;
+}
+
+/** 报告里的附加三段：时间分布、重复文件、相似文件 */
+function renderReportExtrasHtml({ timeline, duplicates, similar }) {
+  const years = Array.isArray(timeline?.years) ? timeline.years : [];
+
+  const timelineBlock =
+    years.length === 0
+      ? `<p class="none">（暂无数据）</p>`
+      : `<div class="years">${years
+          .map((year) => `<div class="year"><b>${year.year}</b><span>${year.count} 个文件</span></div>`)
+          .join("")}</div>`;
+
+  let duplicateBlock;
+  if (!duplicates) {
+    duplicateBlock = `<p class="none">（本次未检测。在页面点「查重复」后再导出，这一节才会有内容）</p>`;
+  } else if ((duplicates.groups ?? []).length === 0) {
+    duplicateBlock = `<p class="ok">已检查 ${Number(duplicates.checkedFiles ?? 0)} 个文件，未发现重复。</p>`;
+  } else {
+    const rows = duplicates.groups
+      .slice(0, 20)
+      .map(
+        (group, index) => `<tr>
+  <td class="num">${index + 1}</td>
+  <td>${(group.files ?? []).map((file) => escapeHtml(file.name)).join("、")}</td>
+  <td class="num">${Math.round(Number(group.sizeKB ?? 0))} KB</td>
+</tr>`,
+      )
+      .join("\n");
+
+    duplicateBlock = `<p class="warn">发现 ${duplicates.groups.length} 组重复，合计可回收 ${Math.round(
+      Number(duplicates.totalWastedKB ?? 0),
+    )} KB</p>
+<table><thead><tr><th>#</th><th>重复文件</th><th>单个大小</th></tr></thead><tbody>
+${rows}
+</tbody></table>`;
+  }
+
+  const similarItems = Array.isArray(similar?.items) ? similar.items : [];
+  const similarBlock =
+    similarItems.length === 0
+      ? `<p class="none">（选中某个文件后，这一节会列出内容相近的文件）</p>`
+      : `<p class="none">以「${escapeHtml(similar.target?.name ?? "")}」为参照</p>
+<ul class="sim">${similarItems
+          .map(
+            (item) =>
+              `<li><b>${escapeHtml(item.file.name)}</b> <span>${Number(item.score ?? 0).toFixed(2)}</span>${
+                (item.sharedTokens ?? []).length > 0
+                  ? `<em>共同词：${escapeHtml(item.sharedTokens.join("、"))}</em>`
+                  : ""
+              }</li>`,
+          )
+          .join("")}</ul>`;
+
+  return `<section>
+  <h2>时间分布</h2>
+  ${timelineBlock}
+</section>
+
+<section>
+  <h2>重复文件</h2>
+  ${duplicateBlock}
+</section>
+
+<section>
+  <h2>相似文件</h2>
+  ${similarBlock}
+</section>`;
 }
 
 /**
