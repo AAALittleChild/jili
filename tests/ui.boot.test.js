@@ -34,10 +34,23 @@ const getById = (id) => {
   return elements.get(id);
 };
 
+/** body.classList 的最小替身：只记录类名，够验证「面板模式」开关 */
+const bodyClasses = new Set();
+const fakeBody = {
+  classList: {
+    toggle(name, on) {
+      if (on) bodyClasses.add(name);
+      else bodyClasses.delete(name);
+    },
+    contains: (name) => bodyClasses.has(name),
+  },
+};
+
 globalThis.document = {
   getElementById: getById,
   addEventListener() {},
   createElement: (tag) => new FakeElement(tag),
+  body: fakeBody,
 };
 globalThis.window = globalThis.window ?? {};
 
@@ -108,6 +121,26 @@ test("导出报告：生成下载链接且不抛错", () => {
   getById("btn-export").handlers.click[0]();
   if (blobCalls.length !== 1) throw new Error("没有生成报告内容");
   if (!blobCalls[0].includes("迹理")) throw new Error("报告内容不含产品名");
+});
+
+test("面板模式：打开「怎么用 / 规则 / 智能解析」时隐藏扫描结果区，关掉恢复", () => {
+  // 真实页面里这三个面板初始都是 hidden，假 DOM 默认 false，这里先对齐
+  for (const id of ["help", "rules", "ai"]) getById(id).hidden = true;
+  if (bodyClasses.has("panel-mode")) throw new Error("初始不该处于面板模式");
+
+  getById("btn-help").handlers.click[0]();
+  if (!bodyClasses.has("panel-mode")) throw new Error("打开帮助面板后应进入面板模式");
+  if (getById("help").hidden) throw new Error("帮助面板应是展开状态");
+
+  // 再开一个面板，仍然是面板模式（不是互斥）
+  getById("btn-ai").handlers.click[0]();
+  if (!bodyClasses.has("panel-mode")) throw new Error("同时开两个面板仍应处于面板模式");
+
+  getById("btn-help").handlers.click[0]();
+  if (!bodyClasses.has("panel-mode")) throw new Error("还留着一个面板时不该退出");
+
+  getById("btn-ai").handlers.click[0]();
+  if (bodyClasses.has("panel-mode")) throw new Error("面板全关后应恢复扫描结果区");
 });
 
 console.log(`\n${pass} passed, ${failures.length} failed`);

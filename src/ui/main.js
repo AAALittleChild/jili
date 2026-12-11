@@ -336,11 +336,29 @@ function setExpanded(buttonId, expanded) {
   if (button) button.setAttribute?.("aria-expanded", String(Boolean(expanded)));
 }
 
+/**
+ * 面板模式：怎么用 / 自定义规则 / 智能解析 打开时，它们是"另一页"，
+ * 底下的统计、清单、证据、时间轴都跟当前要做的事无关，留着只是噪音。
+ * 关掉面板就恢复——不改任何数据，只是把视图让出来。
+ */
+const PANEL_IDS = ["help", "rules", "ai"];
+
+function syncPanelMode() {
+  const body = document.body;
+  if (!body?.classList) return;
+  const open = PANEL_IDS.filter((id) => {
+    const panel = $(id);
+    return panel && !panel.hidden;
+  });
+  body.classList.toggle("panel-mode", open.length > 0);
+}
+
 function toggleAiPanel() {
   const panel = $("ai");
   if (!panel) return;
   panel.hidden = !panel.hidden;
   setExpanded("btn-ai", !panel.hidden);
+  syncPanelMode();
   if (panel.hidden) return;
   focusFirst(panel);
 
@@ -377,6 +395,7 @@ function toggleHelpPanel() {
   if (!panel) return;
   panel.hidden = !panel.hidden;
   setExpanded("btn-help", !panel.hidden);
+  syncPanelMode();
   focusFirst(panel);
   if (!panel.hidden) {
     const slot = $("help-version");
@@ -675,6 +694,7 @@ function toggleRulesPanel() {
   if (!panel) return;
   panel.hidden = !panel.hidden;
   setExpanded("btn-rules", !panel.hidden);
+  syncPanelMode();
   if (!panel.hidden) {
     $("rules-text").value = readStoredRules();
     showRuleErrors([]);

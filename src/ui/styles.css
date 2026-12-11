@@ -312,6 +312,17 @@ button.primary {
 .advice-names { color: var(--muted); font-size: 12px; }
 .advice-clear { margin-bottom: 14px; }
 
+/* 面板模式：怎么用 / 规则 / 智能解析 各自是一"页"，打开时把扫描结果区让出来。
+   数据都还在，关掉面板立刻恢复——只是不让清单在下面跟着一起往下铺。 */
+body.panel-mode #history,
+body.panel-mode #assist,
+body.panel-mode .stats,
+body.panel-mode #advice,
+body.panel-mode .panes,
+body.panel-mode #timeline,
+body.panel-mode #lexicon,
+body.panel-mode #duplicates { display: none !important; }
+
 .panes {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr);
