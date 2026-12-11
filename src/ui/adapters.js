@@ -5,6 +5,7 @@
  * Android 端以后写一个 SAF 版本，只要同样返回这个形状，内核不用改。
  */
 import { mapType } from "../core/rules.js";
+import { locationLabel } from "../core/place.js";
 
 export const MAX_FILES = 5000;
 
@@ -32,12 +33,14 @@ export function filesFromInput(input) {
   const files = list.slice(0, MAX_FILES).map((file) => {
     const relative = file.webkitRelativePath || file.name;
     const parts = relative.split("/").filter(Boolean);
+    const top = parts.length > 1 ? parts[0] : "根目录";
     blobs.set(relative, file);
     return {
       id: relative,
       name: file.name,
       path: relative,
-      location: parts.length > 1 ? parts[0] : "根目录",
+      location: top,
+      locationLabel: locationLabel(top),
       type: mapType(file.name),
       mime: file.type || "",
       sizeKB: Math.max(1, Math.round(file.size / 1024)),
@@ -85,6 +88,7 @@ export async function pickDirectory() {
           name: entry.name,
           path,
           location: top ?? "根目录",
+          locationLabel: locationLabel(top),
           type: mapType(entry.name),
           mime: file.type || "",
           sizeKB: Math.max(1, Math.round(file.size / 1024)),

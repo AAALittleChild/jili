@@ -30,6 +30,17 @@ function sizeText(sizeKB) {
 }
 
 /**
+ * 正文截断标记：只有真的发生过截断才出现。
+ * 不标出来的后果是「搜不到长文档后半段」被当成检索故障。
+ * @param {object} file
+ * @returns {string}
+ */
+function truncBadge(file) {
+  if (!file || !file.truncated) return "";
+  return `<span class="trunc-badge" title="正文过长，只索引了前 40 页 / 2 万字，后半段搜不到">正文截断</span>`;
+}
+
+/**
  * 相似文件的「共同点」文案。
  * 只剩类型/位置这类人人皆有的词时，如实说明，而不是把「pdf」当成发现。
  * @param {{sharedTokens?:string[]}} item
@@ -63,7 +74,7 @@ export function renderFileList(files, activeIndex = -1, limit = 200) {
       const active = index === activeIndex ? " is-active" : "";
       return `<li id="file-row-${index}" class="file-row${active}" role="option" aria-selected="${index === activeIndex}" data-id="${escapeHtml(file.id)}" tabindex="0">
   ${badge(meta.level)}
-  <span class="fname">${escapeHtml(file.name)}</span>
+  <span class="fname">${escapeHtml(file.name)}${truncBadge(file)}</span>
   <span class="fmeta">${escapeHtml(file.location ?? "")} · ${escapeHtml(sizeText(file.sizeKB))} · ${escapeHtml(file.modifiedAt ?? "")}</span>
 </li>`;
     })
@@ -97,7 +108,7 @@ export function renderResultCards(results, activeIndex = -1) {
       return `<article id="result-${index}" class="result${active}" role="option" aria-selected="${index === activeIndex}" data-id="${escapeHtml(entry.file.id)}" tabindex="0">
   <header>
     ${badge(meta.level)}
-    <h3>${highlight(entry.file.name, tokens)}</h3>
+    <h3>${highlight(entry.file.name, tokens)}${truncBadge(entry.file)}</h3>
     <span class="score" title="融合得分">${score}</span>
   </header>
   <p class="reason">${highlight(entry.reason ?? "", tokens)}</p>
@@ -112,9 +123,10 @@ export function renderResultCards(results, activeIndex = -1) {
  * 判定证据面板：为什么是这个等级、为什么排这个位置
  * @param {object} entry
  * @param {{file:object,score:number,sharedTokens:string[]}[]} [similar] 相似文件
+ * @param {{truncated?:boolean}} [options]
  * @returns {string}
  */
-export function renderEvidence(entry, similar = []) {
+export function renderEvidence(entry, similar = [], options = {}) {
   if (!entry || !entry.file) return `<p class="empty">选一个结果，查看它的判定证据。</p>`;
   const meta = entry.meta ?? metaOf(entry.file);
   const parts = entry.parts ?? { lexical: 0, rule: 0, attr: 0 };
@@ -133,6 +145,7 @@ export function renderEvidence(entry, similar = []) {
     <dt>分项得分</dt><dd>词法 ${parts.lexical.toFixed(2)} · 规则 ${parts.rule.toFixed(2)} · 属性 ${parts.attr.toFixed(2)}</dd>
     <dt>位置</dt><dd>${escapeHtml(entry.file.location ?? "")} · ${escapeHtml(entry.file.modifiedAt ?? "")}</dd>
   </dl>
+  ${options.truncated ? `<p class="assist-hint">这份文件的正文只索引了前 40 页 / 2 万字，后半段的内容搜不到——这是能力边界，不是检索出错。</p>` : ""}
 ${renderSimilarBlock(similar)}
 </section>`;
 }
@@ -500,6 +513,97 @@ export function renderAlternatives(alternatives) {
 export function renderCorrection(suggestion) {
   if (!suggestion) return "";
   return `<div class="assist"><span class="assist-hint">你是不是想搜：</span><button class="chip" data-correct="${escapeHtml(suggestion)}">${escapeHtml(suggestion)}</button></div>`;
+}
+
+/**
+ * 意图提示：告诉用户「我把它听成了什么」，并给出依据。
+ * 判错时也只是多一句提示，检索结果不受影响。
+ * @param {{label:string, hits:string[], confidence:number}|null} intent
+ * @returns {string}
+ */
+export function renderIntent(intent) {
+  if (!intent || !intent.label) return "";
+  const basis =
+    Array.isArray(intent.hits) && intent.hits.length > 0
+      ? `依据：${intent.hits.map(escapeHtml).join(" / ")}`
+      : "没听到明确线索，按找文件处理";
+  return `<div class="assist"><span class="assist-hint intent-chip">听懂为「${escapeHtml(intent.label)}」 · ${basis}</span></div>`;
+}
+
+/**
+ * 体检结论：事实清单 + 带证据的建议。
+ *
+ * 刻意没有「总评分」——分数会让读者跳过依据，而这个项目的卖点恰恰是依据。
+ * 每条建议给出的按钮只做「筛出这几个文件」，不对文件做任何处置。
+ * @param {{facts:object[], items:object[]}|null} advice
+ * @param {Set<string>|null} [activeIds] 当前正在按哪条建议筛选
+ * @returns {string}
+ */
+export function renderAdvice(advice, activeIds) {
+  const facts = Array.isArray(advice?.facts) ? advice.facts : [];
+  const items = Array.isArray(advice?.items) ? advice.items : [];
+  if (facts.length === 0) return "";
+
+  const factHtml = facts
+    .map(
+      (fact) =>
+        `<div class="fact"><span>${escapeHtml(fact.label)}</span><b>${escapeHtml(fact.value)}</b></div>`,
+    )
+    .join("");
+
+  const itemHtml = items
+    .map((item) => {
+      const active = activeIds && item.ids.every((id) => activeIds.has(id));
+      return `<li class="advice-item ${escapeHtml(item.level)}${active ? " active" : ""}">
+        <p>${escapeHtml(item.text)}</p>
+        <div class="advice-actions">
+          <button class="chip" data-advice="${escapeHtml(JSON.stringify(item.ids))}">只看这 ${item.ids.length} 个</button>
+          <span class="advice-names">${escapeHtml((item.names ?? []).join("、"))}${item.ids.length > (item.names ?? []).length ? " …" : ""}</span>
+        </div>
+      </li>`;
+    })
+    .join("");
+
+  const clear = activeIds
+    ? `<button class="chip" data-advice-clear="1">取消筛选（当前 ${activeIds.size} 个）</button>`
+    : "";
+
+  return `<h2>体检结论 <small>只列事实与依据，不给总分</small></h2>
+    <div class="fact-row">${factHtml}</div>
+    ${items.length > 0 ? `<ul class="advice-list">${itemHtml}</ul>` : `<p class="empty">这批文件没有需要特别提示的地方。</p>`}
+    ${clear ? `<div class="advice-clear">${clear}</div>` : ""}`;
+}
+
+/**
+ * 索引可视化：把倒排表里「最能区分文件」的词画成条形。
+ * 讲「为什么这条排第一」时，比一张指标表更有说服力。
+ * @param {{total:number, avgdl:number, vocabulary:number, frequent:object[], discriminative:object[]}|null} lexicon
+ * @returns {string}
+ */
+export function renderLexicon(lexicon) {
+  if (!lexicon || lexicon.total === 0) return "";
+  const maxIdf = Math.max(...lexicon.discriminative.map((row) => row.idf), 1);
+
+  const rows = lexicon.discriminative
+    .map((row) => {
+      const width = Math.max(4, Math.round((row.idf / maxIdf) * 100));
+      return `<div class="lex-row">
+        <span class="lex-term">${escapeHtml(row.term)}</span>
+        <span class="lex-bar"><i style="width:${width}%"></i></span>
+        <span class="lex-meta">${row.df} 个文件 · idf ${row.idf.toFixed(2)}</span>
+      </div>`;
+    })
+    .join("");
+
+  const freq = lexicon.frequent
+    .slice(0, 8)
+    .map((row) => `<span class="lex-chip">${escapeHtml(row.term)}<b>${row.df}</b></span>`)
+    .join("");
+
+  return `<p class="lex-head">${lexicon.total} 个文件 · 平均 ${lexicon.avgdl.toFixed(1)} 词 · 词表 ${lexicon.vocabulary} 个</p>
+    <div class="lex-chips">${freq}</div>
+    <div class="lex-list">${rows}</div>
+    <p class="assist-hint">idf 越高，越能把这批文件区分开；只出现在 1 个文件里的词不参与排名（对区分没意义）。</p>`;
 }
 
 /**

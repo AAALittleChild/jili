@@ -200,9 +200,76 @@ export function parseQuery(query) {
   return { keywords: tokenize(query), year, month, type, category, minSizeKB, maxSizeKB };
 }
 
+/**
+ * 本地意图识别：没有配大模型时，也能分清「这是要我找文件、看统计、看风险，还是出报告」。
+ *
+ * 只影响提示与建议，**不改变任何排序分值**——可解释的前提是「界面说的」等于「真跑的」。
+ * 万一判错，代价只是多一句提示，不是错的结果。
+ */
+const INTENT_CUES = [
+  {
+    intent: "report",
+    weight: 1.4,
+    words: ["报告", "导出", "汇报", "存档", "打印", "总结"],
+  },
+  {
+    intent: "advice",
+    weight: 1.2,
+    words: ["建议", "风险", "注意", "要不要", "该不该", "清理", "泄露", "隐私", "安全", "合规", "危险"],
+  },
+  {
+    intent: "analyze",
+    weight: 1.2,
+    words: ["多少", "几个", "多大", "占用", "统计", "分布", "汇总", "总数", "排名", "最多", "最少", "趋势", "占比"],
+  },
+  {
+    intent: "search",
+    weight: 1.0,
+    words: ["找", "搜", "查", "列出", "显示", "有没有", "在哪", "打开", "看看", "筛选"],
+  },
+];
+
+export const INTENT_LABELS = {
+  search: "找文件",
+  analyze: "看统计",
+  advice: "看风险",
+  report: "出报告",
+};
+
+/**
+ * @param {string} query
+ * @returns {{intent:"search"|"analyze"|"advice"|"report", label:string, hits:string[], confidence:number}}
+ */
+export function classifyIntent(query) {
+  const text = normalize(query ?? "");
+  const scores = { search: 0, analyze: 0, advice: 0, report: 0 };
+  const hits = { search: [], analyze: [], advice: [], report: [] };
+
+  for (const cue of INTENT_CUES) {
+    for (const word of cue.words) {
+      if (!text.includes(word)) continue;
+      scores[cue.intent] += cue.weight;
+      hits[cue.intent].push(word);
+    }
+  }
+
+  let best = "search";
+  for (const intent of ["analyze", "advice", "report"]) {
+    if (scores[intent] > scores[best]) best = intent;
+  }
+
+  // 一个线索都没命中时按「找文件」处理，并标明是缺省判断
+  const total = Object.values(scores).reduce((sum, value) => sum + value, 0);
+  return {
+    intent: best,
+    label: INTENT_LABELS[best],
+    hits: hits[best],
+    confidence: total > 0 ? Number((scores[best] / total).toFixed(2)) : 0,
+  };
+}
+
 /** Levenshtein 距离（用于错字纠正） */
 function editDistance(a, b) {
-  if (a === b) return 0;
   const m = a.length;
   const n = b.length;
   if (m === 0) return n;

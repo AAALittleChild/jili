@@ -7,9 +7,9 @@
  *   attr     属性匹配度（年份 / 类型 / 大小等约束的满足比例）
  * 结果里带回 matchedTokens 与 reason，界面不需要再猜「它为什么排第一」。
  */
-import { normalize, tokenize, expand, parseQuery } from "./text.js";
+import { normalize, tokenize, expand, parseQuery, classifyIntent } from "./text.js";
 import { classifyFile, TYPE_LABEL, LEVEL_WEIGHT } from "./rules.js";
-import { buildIndex, bm25Score } from "./bm25.js";
+import { prepareDoc, indexFromPrepared, bm25Score } from "./bm25.js";
 import { mergeParsed } from "./aiQuery.js";
 
 /** 融合权重：默认以「词法命中」为重，规则与属性作为加分 */
@@ -25,6 +25,8 @@ function docTokens(file, meta, contentText = "") {
   return [
     ...tokenize(file.name ?? ""),
     ...tokenize(file.location ?? ""),
+    // 目录语义同时入索引：搜「微信收到的合同」要靠这一层
+    ...tokenize(file.locationLabel ?? ""),
     ...tokenize(TYPE_LABEL[file.type] ?? ""),
     ...meta.tags.flatMap((tag) => tokenize(tag)),
     normalize(meta.level),
@@ -35,23 +37,27 @@ function docTokens(file, meta, contentText = "") {
 /** 正文 token 的上限：够用即可，避免大文件把索引拖垮 */
 const MAX_CONTENT_TOKENS = 400;
 
-/** 元数据 token 按文件对象缓存：检索时不必重复分词 */
+/**
+ * 元数据 token 按文件对象缓存：检索时不必重复分词。
+ * 校验用「等级 + 标签」逐项比对，不拼字符串——拼签名本身在 4000 文件下就是一笔可观开销。
+ */
 const baseTokenCache = new WeakMap();
 
-function baseTokensCached(file, meta) {
-  const signature = [
-    file.name ?? "",
-    file.location ?? "",
-    file.type ?? "",
-    meta.level,
-    meta.tags.join(","),
-  ].join("\u0000");
+function sameMeta(cached, meta) {
+  if (cached.level !== meta.level) return false;
+  if (cached.tags.length !== meta.tags.length) return false;
+  for (let i = 0; i < meta.tags.length; i += 1) {
+    if (cached.tags[i] !== meta.tags[i]) return false;
+  }
+  return true;
+}
 
+function baseTokensCached(file, meta) {
   const cached = baseTokenCache.get(file);
-  if (cached && cached.signature === signature) return cached.tokens;
+  if (cached && sameMeta(cached, meta)) return cached.tokens;
 
   const tokens = docTokens(file, meta);
-  baseTokenCache.set(file, { signature, tokens });
+  baseTokenCache.set(file, { level: meta.level, tags: meta.tags, tokens });
   return tokens;
 }
 
@@ -106,19 +112,77 @@ const CONSTRAINT_LABELS = {
 };
 
 /**
+ * 已准备文档的缓存：同一份文件数组 + 同一个正文容器时直接复用。
+ * 这是 4000 文件下从「每次查询重建索引」变成「算一次」的关键。
+ */
+const preparedCache = new WeakMap();
+
+/** 正文：支持 Map 或普通对象；没有就返回空串 */
+function contentTextOf(file, contents) {
+  if (!contents) return "";
+  if (typeof contents.get === "function") return contents.get(file.id) ?? "";
+  return contents[file.id] ?? "";
+}
+
+/** 正文容器的廉价版本判据：Map 看 size，普通对象只能靠引用 */
+function contentsVersion(contents) {
+  if (!contents) return 0;
+  return typeof contents.size === "number" ? contents.size : -1;
+}
+
+/**
+ * 把文件集一次性准备成「元数据 + 正文 token + 词频 + 倒排」。
+ * 结果按文件数组缓存，正文容器换了对象或大小变了才重算。
+ */
+function prepareDocs(list, contents) {
+  const version = contentsVersion(contents);
+  const cached = preparedCache.get(list);
+  if (cached && cached.contentsRef === contents && cached.contentVersion === version) return cached;
+
+  const metaOf = new Map();
+  const tfDocs = new Map();
+  const contentOnly = new Map();
+  const tokenSet = new Map();
+  const ready = [];
+
+  for (const file of list) {
+    const meta = classifyFile(file);
+    metaOf.set(file.id, meta);
+
+    const base = baseTokensCached(file, meta);
+    const extra = contents ? tokenize(contentTextOf(file, contents)).slice(0, MAX_CONTENT_TOKENS) : [];
+    const tokens = extra.length > 0 ? [...base, ...extra] : base;
+
+    const baseSet = new Set(base);
+    contentOnly.set(file.id, new Set(extra.filter((token) => !baseSet.has(token))));
+    tokenSet.set(file.id, new Set(tokens));
+
+    const doc = prepareDoc(file.id, tokens);
+    tfDocs.set(file.id, doc);
+    ready.push(doc);
+  }
+
+  const prepared = {
+    contentsRef: contents,
+    contentVersion: version,
+    metaOf,
+    tfDocs,
+    contentOnly,
+    tokenSet,
+    // 全量索引带上 df / avgdl，无约束的查询直接命中
+    index: indexFromPrepared(ready),
+  };
+  preparedCache.set(list, prepared);
+  return prepared;
+}
+
+/**
  * 跑一次完整管线（不含反事实计算）。
  * @returns {{results:object[], stages:object[], note:string|null}}
  */
 function execute(list, parsed, terms, limit, contents) {
-  const metaOf = new Map(list.map((file) => [file.id, classifyFile(file)]));
-
-  /** 正文：支持 Map 或普通对象；没有就返回空串 */
-  const contentOf = (file) => {
-    if (!contents) return "";
-    if (typeof contents.get === "function") return contents.get(file.id) ?? "";
-    return contents[file.id] ?? "";
-  };
-
+  const prepared = prepareDocs(list, contents);
+  const metaOf = prepared.metaOf;
   const hardMatch = (file) => {
     if (parsed.year && Number(String(file.modifiedAt).slice(0, 4)) !== parsed.year) return false;
     if (parsed.month && Number(String(file.modifiedAt).slice(5, 7)) !== parsed.month) return false;
@@ -140,26 +204,18 @@ function execute(list, parsed, terms, limit, contents) {
     note = "硬性条件没有命中任何文件，已放宽为软约束";
   }
 
-  // 元数据 token 与正文 token 分开记，用于判断「这条是正文命中的吗」
-  const baseTokens = new Map(pool.map((file) => [file.id, baseTokensCached(file, metaOf.get(file.id))]));
-  const contentOnly = new Map();
-  const tokenArr = new Map();
-
-  for (const file of pool) {
-    const base = baseTokens.get(file.id);
-    const extra = tokenize(contentOf(file)).slice(0, MAX_CONTENT_TOKENS);
-    const baseSet = new Set(base);
-    contentOnly.set(file.id, new Set(extra.filter((token) => !baseSet.has(token))));
-    tokenArr.set(file.id, [...base, ...extra]);
-  }
-
-  const tokenSet = new Map(pool.map((file) => [file.id, new Set(tokenArr.get(file.id))]));
+  // 元数据 token 与正文 token 已在 prepareDocs 里分开记好，这里不再重算
 
   // 「2026年」「2026年6月」这类只含数字的日期查询：不要求命中关键词
   const keywords = Array.isArray(parsed.keywords) ? parsed.keywords : [];
   const numericOnly = keywords.length > 0 && keywords.every((word) => /^\d+$/.test(word));
   const onlyDate = numericOnly && Boolean(parsed.year || parsed.month);
-  const index = buildIndex(pool.map((file) => ({ id: file.id, tokens: tokenArr.get(file.id) })));
+
+  // 无约束 → 直接复用整份索引；有约束 → 只对子集重算 df，文档词频仍是缓存的
+  const index =
+    pool.length === list.length
+      ? prepared.index
+      : indexFromPrepared(pool.map((file) => prepared.tfDocs.get(file.id)));
   const lex = bm25Score(index, terms);
   const maxLex = Math.max(0, ...lex.values());
 
@@ -169,8 +225,8 @@ function execute(list, parsed, terms, limit, contents) {
     const rule = ruleScore(meta, parsed);
     const attr = attrScore(file, parsed);
     const score = WEIGHTS.lexical * lexical + WEIGHTS.rule * rule + WEIGHTS.attr * attr;
-    const matchedTokens = terms.filter((term) => tokenSet.get(file.id).has(term));
-    const onlyContent = contentOnly.get(file.id) ?? new Set();
+    const matchedTokens = terms.filter((term) => prepared.tokenSet.get(file.id).has(term));
+    const onlyContent = prepared.contentOnly.get(file.id) ?? new Set();
     return {
       file,
       meta,
@@ -239,6 +295,42 @@ function buildAlternatives(list, parsed, terms, limit, baseCount, contents) {
 }
 
 /**
+ * 索引可视化：这批文件里哪些词最能区分文件。
+ *
+ * 取词口径与检索完全一致（同名同路径同标签），否则"可视化"会变成另一套解释。
+ * @param {object[]} files
+ * @param {{limit?:number, contents?:Map<string,string>|Record<string,string>}} [options]
+ * @returns {{total:number, avgdl:number, vocabulary:number, frequent:object[], discriminative:object[]}}
+ */
+export function buildLexicon(files, options = {}) {
+  const limit = options.limit ?? 12;
+  const list = Array.isArray(files) ? files : [];
+  const prepared = prepareDocs(list, options.contents ?? null);
+  const { index } = prepared;
+
+  const rows = [];
+  for (const [term, df] of index.df) {
+    const idf = Math.log(1 + (index.total - df + 0.5) / (df + 0.5));
+    rows.push({ term, df, idf });
+  }
+
+  const byFreq = [...rows].sort((a, b) => b.df - a.df || a.term.localeCompare(b.term)).slice(0, limit);
+  // 只出现一次的词的 idf 最高，但对"区分"没意义，所以要求至少命中两个文件
+  const byIdf = rows
+    .filter((row) => row.df >= 2)
+    .sort((a, b) => b.idf - a.idf || a.term.localeCompare(b.term))
+    .slice(0, limit);
+
+  return {
+    total: index.total,
+    avgdl: index.avgdl,
+    vocabulary: index.df.size,
+    frequent: byFreq,
+    discriminative: byIdf,
+  };
+}
+
+/**
  * @param {object[]} files 文件记录（含 id/name/path/location/type/sizeKB/modifiedAt）
  * @param {string} query 自然语言查询
  * @param {{limit?:number, ignore?:string[], contents?:Map<string,string>|Record<string,string>}} [options]
@@ -264,5 +356,12 @@ export function search(files, query, options = {}) {
   const base = execute(list, merged, terms, limit, contents);
   const alternatives = buildAlternatives(list, merged, terms, limit, base.results.length, contents);
 
-  return { ...base, alternatives };
+  // 意图只写进「检索过程」的第一步，不参与打分：说出来的和跑出来的必须是同一件事
+  const intent = classifyIntent(query);
+  const intentStage = {
+    name: "意图识别",
+    detail: `${intent.label}${intent.hits.length > 0 ? `（依据：${intent.hits.join(" / ")}）` : "（无明确线索，按找文件处理）"}`,
+  };
+
+  return { ...base, alternatives, intent, stages: [intentStage, ...base.stages] };
 }

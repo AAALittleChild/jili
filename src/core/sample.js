@@ -4,6 +4,8 @@
  *
  * id 用 path 保证唯一：同名文件不会互相覆盖（这是数安伴踩过的坑）。
  */
+import { locationLabel } from "./place.js";
+
 const YEAR = new Date().getFullYear();
 
 export const SAMPLE_FILES = [
@@ -147,7 +149,7 @@ export const SAMPLE_FILES = [
     sizeKB: 980,
     modifiedAt: `${YEAR}-01-08 09:00`,
   },
-];
+].map((file) => ({ ...file, locationLabel: locationLabel(file.location) }));
 
 /** 按文件名取示例文件，便于测试断言 */
 export function byName(name) {

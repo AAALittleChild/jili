@@ -35,6 +35,7 @@
         <div class="menu-items">
           <button id="btn-sample">加载示例</button>
           <button id="btn-export">导出报告</button>
+          <button id="btn-copy-summary" class="chip">复制摘要</button>
         </div>
       </details>
 
@@ -161,6 +162,7 @@
 
     <p class="note" id="note" role="status" aria-live="polite" hidden></p>
     <section class="stats" id="stats"></section>
+    <section id="advice" class="advice-slot" aria-label="体检结论"></section>
 
     <main class="panes">
       <section class="pane" id="list" aria-label="文件与检索结果"></section>
@@ -168,12 +170,17 @@
     </main>
 
     <section id="timeline" class="timeline-slot"></section>
+    <details id="lexicon" class="lexicon-slot">
+      <summary>索引可视化 <small>倒排高频词与 idf 区分度</small></summary>
+      <div id="lexicon-body"></div>
+    </details>
     <section id="duplicates" class="duplicates-slot"></section>
 
     <footer class="foot">
       <span>内核：分词 → 规则 → BM25 → 属性过滤 → 融合排序</span>
       <span id="engine-state">本地索引已就绪</span>
       <span id="version" class="version"></span>
+      <button id="btn-theme" class="chip" type="button" aria-pressed="false">浅色</button>
     </footer>
 
     <script type="module" src="./src/ui/main.js"></script>

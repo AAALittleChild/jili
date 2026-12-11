@@ -1,0 +1,256 @@
+{
+  "eval_set_id": "eval-14q@v1",
+  "schema": "jiili-eval-snapshot/1",
+  "generated_at": "2026-12-11T14:03:06.113Z",
+  "code_version": "2026.12.11-24",
+  "dataset": {
+    "n_files": 14,
+    "n_queries": 14,
+    "files": [
+      {
+        "id": "/storage/emulated/0/DCIM/Camera/身份证_正面.jpg",
+        "name": "身份证_正面.jpg",
+        "type": "image",
+        "sizeKB": 2480,
+        "modifiedAt": "2026-07-12 09:14",
+        "location": "DCIM/相册"
+      },
+      {
+        "id": "/storage/emulated/0/DCIM/Screenshots/验证码截图_0628.png",
+        "name": "验证码截图_0628.png",
+        "type": "image",
+        "sizeKB": 460,
+        "modifiedAt": "2026-06-28 13:00",
+        "location": "DCIM/截图"
+      },
+      {
+        "id": "/storage/emulated/0/Documents/公司保密协议.pdf",
+        "name": "公司保密协议.pdf",
+        "type": "pdf",
+        "sizeKB": 980,
+        "modifiedAt": "2026-01-08 09:00",
+        "location": "Documents"
+      },
+      {
+        "id": "/storage/emulated/0/Documents/购房合同_2024版.pdf",
+        "name": "购房合同_2024版.pdf",
+        "type": "pdf",
+        "sizeKB": 8700,
+        "modifiedAt": "2025-05-19 11:20",
+        "location": "Documents"
+      },
+      {
+        "id": "/storage/emulated/0/Documents/项目周报_W27.pdf",
+        "name": "项目周报_W27.pdf",
+        "type": "pdf",
+        "sizeKB": 1540,
+        "modifiedAt": "2026-07-04 17:30",
+        "location": "Documents"
+      },
+      {
+        "id": "/storage/emulated/0/Documents/指纹_录入数据.dat",
+        "name": "指纹_录入数据.dat",
+        "type": "archive",
+        "sizeKB": 512,
+        "modifiedAt": "2024-09-14 11:05",
+        "location": "Documents"
+      },
+      {
+        "id": "/storage/emulated/0/Download/发票_北京出差_2025-11.pdf",
+        "name": "发票_北京出差_2025-11.pdf",
+        "type": "pdf",
+        "sizeKB": 640,
+        "modifiedAt": "2025-11-22 18:05",
+        "location": "Download"
+      },
+      {
+        "id": "/storage/emulated/0/Download/发票_上海酒店_2026-06.pdf",
+        "name": "发票_上海酒店_2026-06.pdf",
+        "type": "pdf",
+        "sizeKB": 720,
+        "modifiedAt": "2026-06-28 09:50",
+        "location": "Download"
+      },
+      {
+        "id": "/storage/emulated/0/Download/工商银行_工资流水.pdf",
+        "name": "工商银行_工资流水.pdf",
+        "type": "pdf",
+        "sizeKB": 5120,
+        "modifiedAt": "2026-03-02 10:20",
+        "location": "Download"
+      },
+      {
+        "id": "/storage/emulated/0/Download/简历_2025版.docx",
+        "name": "简历_2025版.docx",
+        "type": "doc",
+        "sizeKB": 320,
+        "modifiedAt": "2025-10-30 21:44",
+        "location": "Download"
+      },
+      {
+        "id": "/storage/emulated/0/Download/微信聊天记录备份.db",
+        "name": "微信聊天记录备份.db",
+        "type": "archive",
+        "sizeKB": 25600,
+        "modifiedAt": "2025-12-08 08:00",
+        "location": "Download"
+      },
+      {
+        "id": "/storage/emulated/0/Movies/演示视频_产品原型.mp4",
+        "name": "演示视频_产品原型.mp4",
+        "type": "video",
+        "sizeKB": 184320,
+        "modifiedAt": "2026-02-11 20:15",
+        "location": "Video"
+      },
+      {
+        "id": "/storage/emulated/0/Music/录音_会议纪要.m4a",
+        "name": "录音_会议纪要.m4a",
+        "type": "audio",
+        "sizeKB": 6400,
+        "modifiedAt": "2026-07-02 15:40",
+        "location": "Audio"
+      },
+      {
+        "id": "/storage/emulated/0/Pictures/护照_信息页.jpg",
+        "name": "护照_信息页.jpg",
+        "type": "image",
+        "sizeKB": 3100,
+        "modifiedAt": "2025-11-03 15:40",
+        "location": "Pictures"
+      }
+    ],
+    "dataset_sha256": "2fed004e409dfb1302d4913f252f5d5fc91629600e973186da357b0ccb8b1e8a"
+  },
+  "queries": [
+    {
+      "query": "身份证",
+      "expect": "身份证_正面.jpg",
+      "engine_rank": 1,
+      "baseline_rank": 1,
+      "top": "身份证_正面.jpg",
+      "intent": "search"
+    },
+    {
+      "query": "护照",
+      "expect": "护照_信息页.jpg",
+      "engine_rank": 1,
+      "baseline_rank": 1,
+      "top": "护照_信息页.jpg",
+      "intent": "search"
+    },
+    {
+      "query": "工资流水",
+      "expect": "工商银行_工资流水.pdf",
+      "engine_rank": 1,
+      "baseline_rank": 1,
+      "top": "工商银行_工资流水.pdf",
+      "intent": "search"
+    },
+    {
+      "query": "购房合同",
+      "expect": "购房合同_2024版.pdf",
+      "engine_rank": 2,
+      "baseline_rank": 1,
+      "top": "公司保密协议.pdf",
+      "intent": "search"
+    },
+    {
+      "query": "微信备份",
+      "expect": "微信聊天记录备份.db",
+      "engine_rank": 1,
+      "baseline_rank": 0,
+      "top": "微信聊天记录备份.db",
+      "intent": "search"
+    },
+    {
+      "query": "去年的发票",
+      "expect": "发票_北京出差_2025-11.pdf",
+      "engine_rank": 1,
+      "baseline_rank": 0,
+      "top": "发票_北京出差_2025-11.pdf",
+      "intent": "search"
+    },
+    {
+      "query": "视频",
+      "expect": "演示视频_产品原型.mp4",
+      "engine_rank": 1,
+      "baseline_rank": 1,
+      "top": "演示视频_产品原型.mp4",
+      "intent": "search"
+    },
+    {
+      "query": "大于100MB的视频",
+      "expect": "演示视频_产品原型.mp4",
+      "engine_rank": 1,
+      "baseline_rank": 0,
+      "top": "演示视频_产品原型.mp4",
+      "intent": "search"
+    },
+    {
+      "query": "录音",
+      "expect": "录音_会议纪要.m4a",
+      "engine_rank": 1,
+      "baseline_rank": 1,
+      "top": "录音_会议纪要.m4a",
+      "intent": "search"
+    },
+    {
+      "query": "验证码",
+      "expect": "验证码截图_0628.png",
+      "engine_rank": 1,
+      "baseline_rank": 1,
+      "top": "验证码截图_0628.png",
+      "intent": "search"
+    },
+    {
+      "query": "指纹",
+      "expect": "指纹_录入数据.dat",
+      "engine_rank": 1,
+      "baseline_rank": 1,
+      "top": "指纹_录入数据.dat",
+      "intent": "search"
+    },
+    {
+      "query": "保密协议",
+      "expect": "公司保密协议.pdf",
+      "engine_rank": 1,
+      "baseline_rank": 1,
+      "top": "公司保密协议.pdf",
+      "intent": "search"
+    },
+    {
+      "query": "找工作用的简历",
+      "expect": "简历_2025版.docx",
+      "engine_rank": 1,
+      "baseline_rank": 0,
+      "top": "简历_2025版.docx",
+      "intent": "search"
+    },
+    {
+      "query": "项目周报",
+      "expect": "项目周报_W27.pdf",
+      "engine_rank": 1,
+      "baseline_rank": 1,
+      "top": "项目周报_W27.pdf",
+      "intent": "search"
+    }
+  ],
+  "metrics": {
+    "engine": {
+      "hits": 14,
+      "n": 14,
+      "recall_at_5": 1,
+      "mrr": 0.9642857142857143
+    },
+    "baseline": {
+      "hits": 10,
+      "n": 14,
+      "recall_at_5": 0.7142857142857143,
+      "mrr": 0.7142857142857143
+    }
+  },
+  "reproduce": "node scripts/snapshot.mjs && node scripts/evaluate.mjs",
+  "note": "小样本自建评测集，结论不可外推到真实场景；指标是否可用于正式口径以台账核准状态为准。",
+  "snapshot_sha256": "17d0a4ee90078939a0bf64baec4fbee412942f083735f8e89b12517db32da14d"
+}

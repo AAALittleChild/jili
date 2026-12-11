@@ -6,8 +6,10 @@ import {
   search,
   suggestCorrection,
   buildTimeline,
+  buildLexicon,
   findDuplicates,
   findSimilar,
+  buildAdvice,
   parseRules,
   setCustomRules,
   extractTextFromBytes,
@@ -32,8 +34,11 @@ import {
   renderReportHtml,
   renderAlternatives,
   renderCorrection,
+  renderIntent,
   renderTimeline,
   renderDuplicates,
+  renderAdvice,
+  renderLexicon,
   duplicateHint,
   renderReplay,
   renderProviders,
@@ -61,6 +66,8 @@ const state = {
   listLimit: 200,
   // 时间轴当前查看的年份（null 表示自动选最近一年）
   timelineYear: null,
+  // 体检结论里「只看这几个文件」的筛选集（null 表示不筛）
+  adviceFilter: null,
   // 是否展开「检索过程」
   showReplay: false,
   // 文件 id → 正文（只在内存里，不落盘、不上传）
@@ -113,7 +120,12 @@ function renderPanes() {
       $("list").insertAdjacentHTML("beforeend", `<p class="note inline">${note}</p>`);
     }
   } else {
-    $("list").innerHTML = `<h2>文件清单 <small>${state.files.length} 个</small></h2>${renderFileList(state.files, state.activeIndex, state.listLimit)}`;
+    const scope =
+      state.adviceFilter && state.files.length > 0
+        ? state.files.filter((file) => state.adviceFilter.has(file.id))
+        : state.files;
+    const title = state.adviceFilter ? "按体检建议筛选" : "文件清单";
+    $("list").innerHTML = `<h2>${title} <small>${scope.length} 个</small></h2>${renderFileList(scope, state.activeIndex, state.listLimit)}`;
   }
 
   if (state.selected) {
@@ -123,18 +135,53 @@ function renderPanes() {
       target: state.selected.file,
       items: Array.isArray(similar) ? similar : (similar.items ?? []),
     };
-    $("evidence").innerHTML = renderEvidence(state.selected, similar);
+    $("evidence").innerHTML = renderEvidence(state.selected, similar, {
+      truncated: Boolean(state.truncatedIds?.has?.(state.selected.file.id)) || Boolean(state.selected.file.truncated),
+    });
+    // 窄屏：列表与证据是竖着排的，点了文件却看不到证据——主动滚过去
+    const narrow = globalThis.matchMedia?.("(max-width: 700px)")?.matches;
+    if (narrow) $("evidence")?.scrollIntoView?.({ block: "start", behavior: "smooth" });
   } else {
     $("evidence").innerHTML = `<h2>判定证据</h2><p class="empty">点左边任意一条，查看它的等级依据与得分构成。</p>`;
   }
 }
 
+/**
+ * 派生数据缓存：时间轴 / 体检结论 / 词表只跟文件集有关，与查询无关。
+ * 之前每次 render 都全量重算——搜一个字就重算三遍，纯浪费。
+ */
+let derivedCache = null;
+
+function derived() {
+  if (!derivedCache || derivedCache.filesRef !== state.files) {
+    derivedCache = {
+      filesRef: state.files,
+      timeline: buildTimeline(state.files),
+      advice: state.files.length > 0 ? buildAdvice(state.files) : null,
+      lexicon: state.files.length > 0 ? buildLexicon(state.files) : null,
+    };
+  }
+  return derivedCache;
+}
+
 function render() {
   renderStats();
   renderPanes();
+  const adviceSlot = $("advice");
+  if (adviceSlot) {
+    const view = derived();
+    state.advice = view.advice;
+    adviceSlot.innerHTML = view.advice ? renderAdvice(view.advice, state.adviceFilter) : "";
+  }
+  const lexiconSlot = $("lexicon-body");
+  if (lexiconSlot) {
+    const view = derived();
+    state.lexicon = view.lexicon;
+    lexiconSlot.innerHTML = view.lexicon ? renderLexicon(view.lexicon) : "";
+  }
   const timelineSlot = $("timeline");
   if (timelineSlot) {
-    const timeline = buildTimeline(state.files);
+    const timeline = derived().timeline;
     state.timeline = timeline;
     const years = Array.isArray(timeline.years) ? timeline.years : [];
     const fallback = years.length > 0 ? years[years.length - 1].year : null;
@@ -153,6 +200,40 @@ function toEntry(file) {
   return { file, meta: classify(file.name, file.path), parts: { lexical: 0, rule: 0, attr: 0 }, matchedTokens: [], reason: "" };
 }
 
+const THEME_KEY = "jiili-theme";
+
+/** 读本机记住的主题；读不到就交给系统偏好（CSS 里的 prefers-color-scheme 兜底） */
+function readTheme() {
+  try {
+    const saved = globalThis.localStorage?.getItem(THEME_KEY);
+    return saved === "light" || saved === "dark" ? saved : "auto";
+  } catch {
+    return "auto";
+  }
+}
+
+function writeTheme(mode) {
+  try {
+    globalThis.localStorage?.setItem(THEME_KEY, mode);
+  } catch {
+    // 本机禁用存储时忽略：主题只是显示偏好，不该影响功能
+  }
+}
+
+/** auto 表示「不写 data-theme」，让 CSS 的系统偏好分支生效 */
+function applyTheme(mode) {
+  const root = document.documentElement;
+  if (root?.dataset) {
+    if (mode === "auto") delete root.dataset.theme;
+    else root.dataset.theme = mode;
+  }
+  const button = $("btn-theme");
+  if (!button) return;
+  const isLight = mode === "light";
+  button.textContent = isLight ? "深色" : "浅色";
+  button.setAttribute?.("aria-pressed", isLight ? "true" : "false");
+}
+
 /** 渲染「检索过程」：只在用户主动展开且有结果时出现 */
 function renderReplayPanel() {
   const slot = $("replay");
@@ -167,8 +248,9 @@ function renderAssist() {
   if (!slot) return;
   const correction = renderCorrection(state.suggestion);
   const aiNote = state.aiNote ? `<p class="assist-hint ai-chip">${state.aiNote}</p>` : "";
+  const intent = state.result ? renderIntent(state.result.intent) : "";
   const alternatives = state.result ? renderAlternatives(state.result.alternatives) : "";
-  slot.innerHTML = `${correction}${aiNote}${alternatives}`;
+  slot.innerHTML = `${correction}${intent}${aiNote}${alternatives}`;
 }
 
 /** 是否具备调用条件：开关打开 + 地址与 Key 都填了 */
@@ -206,6 +288,34 @@ async function requestAiParse(query) {
   const { parsed, error } = parseAiResponse(content);
   if (!parsed) throw new Error(error ?? "解析失败");
   return parsed;
+}
+
+/**
+ * 复制用的摘要：纯文本、只写已经算出来的事实，不新增任何数字。
+ * 贴进文档/聊天时，别人看到的第一句就是「有没有上传」——这是项目主张，值得每次都讲。
+ */
+function buildSummaryText() {
+  const stats = computeStats(state.files);
+  const lines = [`迹理检索摘要 · v${VERSION}`];
+  lines.push(`范围：${stats.total} 个文件（L4 ${stats.levels.L4} · L3 ${stats.levels.L3} · L2 ${stats.levels.L2} · L1 ${stats.levels.L1}）`);
+
+  if (state.result && state.query) {
+    const intent = state.result.intent?.label ? `，意图识别为「${state.result.intent.label}」` : "";
+    lines.push(`查询：「${state.query}」${intent} → ${state.result.results.length} 条结果`);
+    for (const entry of state.result.results.slice(0, 3)) {
+      const parts = entry.parts ?? {};
+      lines.push(
+        `  · ${entry.file.name}｜得分 ${Number(entry.score ?? 0).toFixed(2)}（词法 ${Number(parts.lexical ?? 0).toFixed(2)} / 规则 ${Number(parts.rule ?? 0).toFixed(2)} / 属性 ${Number(parts.attr ?? 0).toFixed(2)}）`,
+      );
+    }
+  } else if (state.query) {
+    lines.push(`查询：「${state.query}」（暂无结果）`);
+  } else {
+    lines.push("尚未检索（当前是文件清单视图）");
+  }
+
+  lines.push("全部解析与检索在本机完成，未上传任何文件或文件名。");
+  return lines.join("\n");
 }
 
 function renderProviderList(query = "") {
@@ -374,6 +484,15 @@ async function runDuplicateCheck() {
   const slot = $("duplicates");
   if (!slot) return;
 
+  // crypto.subtle 只在安全上下文可用：双击 index.html 打开时它是 undefined。
+  // 与其点了没反应，不如直接说清楚为什么、怎么办。
+  const secure = globalThis.isSecureContext !== false && Boolean(globalThis.crypto?.subtle);
+  if (!secure) {
+    slot.innerHTML = "";
+    setNote("查重复需要浏览器的安全上下文：请用 http://localhost 或 https 打开（直接双击本地文件时浏览器不给哈希能力）。");
+    return;
+  }
+
   if (!state.blobs || state.blobs.size === 0) {
     slot.innerHTML = "";
     setNote(
@@ -422,6 +541,7 @@ async function applyScan(files, source, truncated, blobs) {
   state.selected = null;
   state.activeIndex = -1;
   state.listLimit = 200;
+  state.adviceFilter = null;
   state.scanBase = files;
 
   const bits = [];
@@ -623,6 +743,7 @@ async function runContentIndex() {
   let unsupported = 0;
   let failed = 0;
   let rough = 0;
+  let truncated = 0;
 
   const plan = planBatches(pending.length, CONTENT_BATCH, MAX_CONTENT_FILES);
   let processed = 0;
@@ -653,6 +774,13 @@ async function runContentIndex() {
           contents.set(file.id, result.text);
           ok += 1;
           if (result.kind === "doc") rough += 1;
+          // 截断要说出来：否则用户搜不到后半段，只会以为「检索坏了」
+          if (result.truncated) {
+            truncated += 1;
+            if (!state.truncatedIds) state.truncatedIds = new Set();
+            state.truncatedIds.add(file.id);
+            file.truncated = true;
+          }
         } else {
           unsupported += 1;
         }
@@ -675,6 +803,7 @@ async function runContentIndex() {
   if (unsupported > 0) bits.push(`${unsupported} 个不支持（无文本/扫描件等）`);
   if (failed > 0) bits.push(`${failed} 个读取失败`);
   if (rough > 0) bits.push(`其中 ${rough} 个是旧版 .doc/.xls 粗提取，可能有遗漏`);
+  if (truncated > 0) bits.push(`${truncated} 个正文过长，只索引了前 40 页 / 2 万字（条目上会标出来）`);
   if (remaining > 0) bits.push(`还有 ${remaining} 个未处理，再点一次「抽正文」会接着抽`);
   bits.push("正文只在内存中，不上传");
 
@@ -821,6 +950,27 @@ function boot() {
   $("btn-rules-save").addEventListener("click", saveRules);
   $("btn-rules-clear").addEventListener("click", clearRules);
 
+  // 主题：投影/强光环境需要浅色。手动选择优先于系统偏好，并存本机。
+  const themeButton = $("btn-theme");
+  if (themeButton) {
+    applyTheme(readTheme());
+    themeButton.addEventListener("click", () => {
+      const next = document.documentElement?.dataset?.theme === "light" ? "dark" : "light";
+      applyTheme(next);
+      writeTheme(next);
+    });
+  }
+
+  $("btn-copy-summary").addEventListener("click", async () => {
+    const text = buildSummaryText();
+    try {
+      await navigator.clipboard.writeText(text);
+      setNote("摘要已复制到剪贴板（纯文本，可直接贴进文档）。");
+    } catch {
+      setNote("复制失败：浏览器未授予剪贴板权限，可以改用「导出报告」。");
+    }
+  });
+
   $("btn-export").addEventListener("click", () => {
     const html = renderReportHtml({
       files: state.files,
@@ -873,6 +1023,28 @@ function boot() {
       const word = correct.getAttribute("data-correct");
       $("q").value = word;
       runSearch(word);
+      return;
+    }
+
+    // 体检结论：只看这条建议涉及的文件。只改视图，不动数据、不删文件。
+    const advicePick = event.target.closest("[data-advice]");
+    if (advicePick) {
+      try {
+        const ids = JSON.parse(advicePick.getAttribute("data-advice") ?? "[]");
+        state.adviceFilter = new Set(Array.isArray(ids) ? ids : []);
+      } catch {
+        state.adviceFilter = null;
+      }
+      state.result = null;
+      state.selected = null;
+      state.activeIndex = -1;
+      render();
+      return;
+    }
+
+    if (event.target.closest("[data-advice-clear]")) {
+      state.adviceFilter = null;
+      render();
       return;
     }
 

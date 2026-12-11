@@ -3,6 +3,7 @@
   color-scheme: dark;
 
   --bg: #0b0f16;
+  --bg-glow: #16233a;
   --panel: #141a24;
   --line: #253040;
   --text: #e6edf6;
@@ -12,6 +13,41 @@
   --l3: #ffb84d;
   --l2: #66d9ef;
   --l1: #6ee7a8;
+}
+
+/* 浅色：答辩投影与强光环境用得上。手动切换优先于系统偏好。 */
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #f5f7fb;
+  --bg-glow: #e6eefb;
+  --panel: #ffffff;
+  --line: #d7dfea;
+  --text: #17202b;
+  --muted: #5a6a7d;
+  --accent: #0b6fc2;
+  --l4: #c62828;
+  --l3: #a35a00;
+  --l2: #0d6d84;
+  --l1: #1b7a4b;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+
+    --bg: #f5f7fb;
+    --bg-glow: #e6eefb;
+    --panel: #ffffff;
+    --line: #d7dfea;
+    --text: #17202b;
+    --muted: #5a6a7d;
+    --accent: #0b6fc2;
+    --l4: #c62828;
+    --l3: #a35a00;
+    --l2: #0d6d84;
+    --l1: #1b7a4b;
+  }
 }
 
 * { box-sizing: border-box; }
@@ -26,7 +62,7 @@ html { background: var(--bg); }
 body {
   margin: 0;
   padding: 24px clamp(16px, 4vw, 48px) 40px;
-  background: var(--bg) radial-gradient(1200px 600px at 20% -10%, #16233a 0%, var(--bg) 60%);
+  background: var(--bg) radial-gradient(1200px 600px at 20% -10%, var(--bg-glow) 0%, var(--bg) 60%);
   color: var(--text);
   font: 15px/1.6 "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   min-height: 100vh;
@@ -238,6 +274,44 @@ button.primary {
 .stat.l2 b { color: var(--l2); }
 .stat.l1 b { color: var(--l1); }
 
+/* 体检结论：事实在前、建议在后；刻意不像"评分卡" */
+.advice-slot:empty { display: none; }
+
+.fact-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.fact { display: flex; gap: 6px; align-items: baseline; font-size: 13px; }
+.fact span { color: var(--muted); }
+.fact b { font-weight: 600; }
+
+.advice-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+
+.advice-item {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  border-left-width: 3px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.advice-item.high { border-left-color: var(--l4); }
+.advice-item.mid { border-left-color: var(--l3); }
+.advice-item.info { border-left-color: var(--accent); }
+.advice-item.active { background: rgba(76, 194, 255, 0.08); }
+.advice-item p { margin: 0 0 8px; font-size: 13px; line-height: 1.55; }
+
+.advice-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.advice-names { color: var(--muted); font-size: 12px; }
+.advice-clear { margin-bottom: 14px; }
+
 .panes {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr);
@@ -247,6 +321,15 @@ button.primary {
 
 @media (max-width: 860px) {
   .panes { grid-template-columns: 1fr; }
+}
+
+/* 窄屏：页脚折行，别把版本号挤没；证据面板给足高度，滚动落点才看得见 */
+@media (max-width: 700px) {
+  .foot { flex-wrap: wrap; gap: 8px 12px; }
+  .foot > span:first-child { display: none; }
+  #evidence { scroll-margin-top: 12px; min-height: 40vh; }
+  .lex-row { grid-template-columns: 72px 1fr; }
+  .lex-meta { grid-column: 2; font-size: 10px; }
 }
 
 .pane {
@@ -381,6 +464,27 @@ code {
 }
 
 .assist-hint { color: var(--muted); font-size: 13px; }
+
+/* 正文截断标记：不显眼但必须存在，否则「搜不到后半段」会被当成故障 */
+.trunc-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 400;
+  vertical-align: middle;
+}
+
+/* 意图提示：比普通提示更"轻"，因为它只是说明「我听成了什么」 */
+.intent-chip {
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px dashed var(--line);
+  background: rgba(76, 194, 255, 0.06);
+}
 
 .chip {
   padding: 4px 12px;
@@ -679,6 +783,53 @@ mark {
 
 
 .timeline-slot:empty { display: none; }
+
+/* 索引可视化：默认折叠，展开才占空间 */
+.lexicon-slot {
+  margin-top: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  padding: 12px 18px;
+}
+
+.lexicon-slot summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.lexicon-slot summary small { color: var(--muted); font-weight: 400; margin-left: 8px; }
+.lexicon-slot[open] summary { margin-bottom: 12px; }
+
+.lex-head { color: var(--muted); font-size: 12px; margin: 0 0 10px; }
+
+.lex-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+
+.lex-chip {
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.lex-chip b { color: var(--text); margin-left: 4px; font-weight: 600; }
+
+.lex-list { display: grid; gap: 6px; margin-bottom: 10px; }
+
+.lex-row { display: grid; grid-template-columns: 96px 1fr auto; align-items: center; gap: 10px; }
+
+.lex-term {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lex-bar { height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); overflow: hidden; }
+.lex-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), #7ae0c0); }
+.lex-meta { color: var(--muted); font-size: 11px; }
 
 .timeline {
   margin-top: 16px;

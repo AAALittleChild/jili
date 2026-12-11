@@ -11,26 +11,11 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { search, rankOf, recallAtK, meanReciprocalRank } from "../src/core/index.js";
 import { SAMPLE_FILES } from "../src/core/sample.js";
+import { EVAL_SET_ID, evalCases } from "../src/core/evalset.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const YEAR = new Date().getFullYear();
 
-const CASES = [
-  { query: "身份证", expect: "身份证_正面.jpg" },
-  { query: "护照", expect: "护照_信息页.jpg" },
-  { query: "工资流水", expect: "工商银行_工资流水.pdf" },
-  { query: "购房合同", expect: "购房合同_2024版.pdf" },
-  { query: "微信备份", expect: "微信聊天记录备份.db" },
-  { query: "去年的发票", expect: `发票_北京出差_${YEAR - 1}-11.pdf` },
-  { query: "视频", expect: "演示视频_产品原型.mp4" },
-  { query: "大于100MB的视频", expect: "演示视频_产品原型.mp4" },
-  { query: "录音", expect: "录音_会议纪要.m4a" },
-  { query: "验证码", expect: "验证码截图_0628.png" },
-  { query: "指纹", expect: "指纹_录入数据.dat" },
-  { query: "保密协议", expect: "公司保密协议.pdf" },
-  { query: "找工作用的简历", expect: "简历_2025版.docx" },
-  { query: "项目周报", expect: "项目周报_W27.pdf" },
-];
+const CASES = evalCases();
 
 /** 基线：只看文件名是否包含查询词，按大小排序 */
 function baselineResults(query) {
@@ -74,6 +59,7 @@ const markdown = `# 检索效果自测
 
 > 生成时间：${new Date().toISOString().slice(0, 19).replace("T", " ")}
 > 数据：内置示例集（${SAMPLE_FILES.length} 个文件）、${CASES.length} 条人工标注查询
+> 评测集：${EVAL_SET_ID}（唯一来源见 src/core/evalset.js，快照由 npm run snapshot 生成）
 > 重新生成：\`node scripts/evaluate.mjs\`
 
 ## 汇总
