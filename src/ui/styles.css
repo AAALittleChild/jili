@@ -490,6 +490,23 @@ code {
 
 .ai-empty { margin: 0; color: var(--muted); font-size: 12px; }
 
+/* 内置浏览器提示条 */
+.inapp-banner {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid #6b4a12;
+  border-left: 3px solid var(--l3);
+  border-radius: 10px;
+  background: #2a1f0a;
+  color: #ffd79a;
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.inapp-banner p { margin: 0; }
+.inapp-hint { color: #e8c98a; }
+.inapp-banner .chip { margin-top: 8px; }
+
 /* 键盘焦点必须看得见：深色背景下浏览器默认轮廓几乎不可见 */
 :focus-visible {
   outline: 2px solid var(--accent);

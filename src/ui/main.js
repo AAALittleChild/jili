@@ -18,6 +18,7 @@ import {
   getProvider,
   planBatches,
   hashFileStream,
+  detectInAppBrowser,
 } from "../core/index.js";
 import { SAMPLE_FILES } from "../core/sample.js";
 import { classify } from "../core/rules.js";
@@ -616,6 +617,29 @@ function configurePicker() {
   }
 }
 
+/** 在 App 内置浏览器里打开时，说明限制并给出「复制链接」的出路 */
+function showInAppNotice() {
+  const banner = $("inapp");
+  if (!banner) return;
+
+  const env = detectInAppBrowser(typeof navigator !== "undefined" ? navigator.userAgent : "");
+  if (!env.inApp) return;
+
+  const nameSlot = $("inapp-name");
+  if (nameSlot) nameSlot.textContent = env.name;
+  banner.hidden = false;
+
+  $("btn-copy-link").addEventListener("click", async () => {
+    const url = typeof location !== "undefined" ? location.href : "";
+    try {
+      await navigator.clipboard.writeText(url);
+      setNote("链接已复制，粘贴到 Chrome / Safari 打开即可安装。");
+    } catch {
+      setNote(`复制失败，请手动输入：${url}`);
+    }
+  });
+}
+
 function boot() {
   // 先把上次保存的自定义规则与智能解析配置装回去，再渲染首屏
   state.ai = loadAiConfig();
@@ -831,6 +855,7 @@ function boot() {
   });
 
   configurePicker();
+  showInAppNotice();
 
   // 注册 Service Worker：让每次打开都先向网络要最新版（离线时回落到缓存）。
   // 只在支持且是安全上下文时尝试，失败不影响页面使用。

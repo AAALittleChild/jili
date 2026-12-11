@@ -15,3 +15,4 @@ export { buildQueryPrompt, parseAiResponse, mergeParsed, describeAiParsed, AI_FI
 export { PROVIDERS, filterProviders, getProvider } from "./providers.js";
 export { planBatches } from "./batch.js";
 export { hashFileStream, DEFAULT_CHUNK, MAX_HASH_BYTES } from "./hash.js";
+export { detectInAppBrowser } from "./env.js";
