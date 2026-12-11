@@ -49,7 +49,7 @@ export function renderFileList(files, activeIndex = -1, limit = 200) {
     .map((file, index) => {
       const meta = metaOf(file);
       const active = index === activeIndex ? " is-active" : "";
-      return `<li class="file-row${active}" data-id="${escapeHtml(file.id)}" tabindex="0">
+      return `<li id="file-row-${index}" class="file-row${active}" role="option" aria-selected="${index === activeIndex}" data-id="${escapeHtml(file.id)}" tabindex="0">
   ${badge(meta.level)}
   <span class="fname">${escapeHtml(file.name)}</span>
   <span class="fmeta">${escapeHtml(file.location ?? "")} · ${escapeHtml(sizeText(file.sizeKB))} · ${escapeHtml(file.modifiedAt ?? "")}</span>
@@ -62,7 +62,8 @@ export function renderFileList(files, activeIndex = -1, limit = 200) {
       ? `<p class="more-row">还有 ${rest} 个未显示<button class="chip" data-more="${shown.length}">再显示 200 个</button></p>`
       : "";
 
-  return `<ul class="file-list">\n${rows}\n</ul>\n${more}`;
+  const activeId = activeIndex >= 0 && activeIndex < shown.length ? ` aria-activedescendant="file-row-${activeIndex}"` : "";
+  return `<ul class="file-list" role="listbox" aria-label="文件清单"${activeId}>\n${rows}\n</ul>\n${more}`;
 }
 
 /**
@@ -75,12 +76,12 @@ export function renderResultCards(results, activeIndex = -1) {
   const list = Array.isArray(results) ? results : [];
   if (list.length === 0) return `<p class="empty">没有命中。换个说法试试，比如「去年的发票」「大于100MB的视频」。</p>`;
 
-  return list
+  const cards = list
     .map((entry, index) => {
       const meta = entry.meta ?? metaOf(entry.file);
       const score = Number(entry.score ?? 0).toFixed(2);
       const active = index === activeIndex ? " is-active" : "";
-      return `<article class="result${active}" data-id="${escapeHtml(entry.file.id)}" tabindex="0">
+      return `<article id="result-${index}" class="result${active}" role="option" aria-selected="${index === activeIndex}" data-id="${escapeHtml(entry.file.id)}" tabindex="0">
   <header>
     ${badge(meta.level)}
     <h3>${escapeHtml(entry.file.name)}</h3>
@@ -90,6 +91,8 @@ export function renderResultCards(results, activeIndex = -1) {
 </article>`;
     })
     .join("\n");
+
+  return `<div class="result-list" role="listbox" aria-label="检索结果">\n${cards}\n</div>`;
 }
 
 /**

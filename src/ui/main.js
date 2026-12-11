@@ -195,10 +195,17 @@ function renderProviderList(query = "") {
   box.innerHTML = renderProviders(filterProviders(query), state.aiProvider ?? "");
 }
 
+/** 展开/收起按钮的无障碍状态：屏幕阅读器靠它知道面板是开是关 */
+function setExpanded(buttonId, expanded) {
+  const button = $(buttonId);
+  if (button) button.setAttribute?.("aria-expanded", String(Boolean(expanded)));
+}
+
 function toggleAiPanel() {
   const panel = $("ai");
   if (!panel) return;
   panel.hidden = !panel.hidden;
+  setExpanded("btn-ai", !panel.hidden);
   if (panel.hidden) return;
 
   $("ai-base").value = state.ai.baseUrl ?? "";
@@ -233,6 +240,7 @@ function toggleHelpPanel() {
   const panel = $("help");
   if (!panel) return;
   panel.hidden = !panel.hidden;
+  setExpanded("btn-help", !panel.hidden);
   if (!panel.hidden) {
     const slot = $("help-version");
     if (slot) slot.textContent = `v${VERSION}`;
@@ -481,6 +489,7 @@ function toggleRulesPanel() {
   const panel = $("rules");
   if (!panel) return;
   panel.hidden = !panel.hidden;
+  setExpanded("btn-rules", !panel.hidden);
   if (!panel.hidden) {
     $("rules-text").value = readStoredRules();
     showRuleErrors([]);
@@ -692,6 +701,7 @@ function boot() {
   });
   $("btn-replay").addEventListener("click", () => {
     state.showReplay = !state.showReplay;
+    setExpanded("btn-replay", state.showReplay);
     renderReplayPanel();
   });
   $("btn-rules-save").addEventListener("click", saveRules);

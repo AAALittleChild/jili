@@ -483,7 +483,33 @@ code {
 
 .ai-empty { margin: 0; color: var(--muted); font-size: 12px; }
 
-/* 帮助面板 */
+/* 键盘焦点必须看得见：深色背景下浏览器默认轮廓几乎不可见 */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.file-row:focus-visible,
+.result:focus-visible {
+  outline-offset: -2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+
 .help-list {
   margin: 6px 0 14px;
   padding-left: 18px;

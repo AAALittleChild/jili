@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
@@ -22,21 +22,21 @@
     </header>
 
     <section class="toolbar">
-      <input id="q" type="search" placeholder="试试：去年的发票 / 大于100MB的视频 / 工资流水" autocomplete="off" />
+      <input id="q" type="search" placeholder="试试：去年的发票 / 大于100MB的视频 / 工资流水" autocomplete="off" aria-label="搜索文件" />
       <button id="btn-search" class="primary">检索</button>
       <button id="btn-pick">选择文件（多选）</button>
       <button id="btn-pick-dir" hidden>选文件夹…</button>
-      <button id="btn-more" class="only-narrow" aria-expanded="false">更多</button>
+      <button id="btn-more" class="only-narrow" aria-expanded="false" aria-controls="more-panel">更多</button>
 
       <div id="more-panel" class="toolbar-extra">
         <button id="btn-sample">加载示例</button>
         <button id="btn-export">导出报告</button>
         <button id="btn-dup">查重复</button>
-        <button id="btn-rules">规则</button>
-        <button id="btn-replay">过程</button>
+        <button id="btn-rules" aria-expanded="false" aria-controls="rules">规则</button>
+        <button id="btn-replay" aria-expanded="false" aria-controls="replay">过程</button>
         <button id="btn-content">抽正文</button>
-        <button id="btn-ai">智能解析</button>
-        <button id="btn-help">帮助</button>
+        <button id="btn-ai" aria-expanded="false" aria-controls="ai">智能解析</button>
+        <button id="btn-help" aria-expanded="false" aria-controls="help">帮助</button>
       </div>
 
       <input id="file-input" type="file" multiple hidden />
@@ -113,7 +113,7 @@
       <p id="rules-errors" class="rules-errors" hidden></p>
     </section>
 
-    <p class="note" id="note" hidden></p>
+    <p class="note" id="note" role="status" aria-live="polite" hidden></p>
     <section class="stats" id="stats"></section>
 
     <main class="panes">
