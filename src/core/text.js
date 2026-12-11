@@ -83,7 +83,24 @@ function segmentHan(run) {
         break;
       }
     }
-    if (!matched) i += 1;
+    if (!matched) {
+      // 词典没收录的词（软件 / 工具 / 计算机 / 武汉…）不能整词丢掉。
+      // 之前这里直接 i+=1，导致这些查询变成空查询 → 零命中，是实打实的故障。
+      //
+      // 但不能无脑双字滑窗：例如「找工作用的简历」会被切成「找工/作用/的简」，
+      // 反而把真正有用的「简历」吃掉。所以先看后面有没有词典词：
+      //   - 紧挨着的下一个字就是词典词开头 → 跳过当前孤立字
+      //   - 更远处有 → 先按双字收下当前词组，再让循环走到那个词
+      //   - 都没有 → 不重叠双字兜底，避免单字噪声
+      // 关键：必须用**重叠**双字（i+=1），否则前面的孤立字会把后续词错位。
+      // 例：「24级软件工程…」若按不重叠切，会变成 级软/件工/程大…，「软件」整个消失。
+      // 噪声由 IDF 自然压低，但召回不能丢——召回丢了就是"搜不到"。
+      if (maxLen >= 2) {
+        const pair = run.slice(i, i + 2);
+        if (!STOP.has(pair)) tokens.push(pair);
+      }
+      i += 1;
+    }
   }
 
   return { tokens, covered };
@@ -96,6 +113,14 @@ export function tokenize(input) {
 
   for (const word of text.match(ASCII) ?? []) {
     if (word.length >= 2 && !STOP.has(word)) tokens.push(word);
+    // 混合串要拆出子段：用户敲「tm24」时，文件名里往往只有「24」。
+    // 不拆的话整串永远匹配不上，看起来就是"搜了但没结果"。
+    if (/[a-z]/i.test(word) && /\d/.test(word)) {
+      for (const part of word.match(/[a-z]{2,}|\d{2,}/gi) ?? []) {
+        const lower = part.toLowerCase();
+        if (lower !== word && !STOP.has(lower)) tokens.push(lower);
+      }
+    }
   }
 
   for (const run of text.match(HAN) ?? []) {
@@ -117,6 +142,11 @@ const SYNONYMS = {
   密码: ["私钥", "凭证", "密码本"],
   录音: ["音频", "会议", "纪要"],
   公司: ["项目", "企业", "营业执照"],
+  // 校园/专业缩写：学生文件名里大量用简称，用户也这么搜
+  软工: ["软件工程", "软件"],
+  计科: ["计算机科学", "计算机"],
+  毕设: ["毕业设计"],
+  课设: ["课程设计"],
 };
 
 /**

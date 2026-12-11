@@ -67,19 +67,25 @@ function idfOf(df, total) {
  * lowInfo 里的词（类型、位置）再额外乘一个很小的系数——
  * 否则「同目录 + 同类型」就能刷到 0.4 分，看着像很相似，其实什么也没说。
  */
-function weightedVector(vector, df, total, lowInfo) {
-  const weighted = new Map();
+function scoreVectors(vector, df, total, lowInfo) {
+  const semantic = new Map();
+  const low = new Map();
   for (const [token, count] of vector) {
+    // 只出现在一个文件里的词不可能是"共同点"，还会把模长撑大、压低真正共享词的分数
+    if ((df.get(token) ?? 0) < 2) continue;
     const idf = idfOf(df.get(token) ?? 1, total);
-    const factor = lowInfo?.has(token) ? LOW_INFO_WEIGHT : 1;
-    const value = count * idf * factor;
-    if (value > 0) weighted.set(token, value);
+    if (lowInfo?.has(token)) low.set(token, count * idf);
+    else semantic.set(token, count * idf);
   }
-  return weighted;
+  return { semantic, low };
 }
 
-/** 类型/位置这类词的计分权重（只保留一点，用于同目录内排序） */
-const LOW_INFO_WEIGHT = 0.15;
+/**
+ * 类型/位置这类词的计分权重。
+ * 必须小于 0.1：两个「同目录同类型、内容无关」的文件只能得到"很低的相似度"，
+ * 高于 0.1 就会被误读成真的相似（这是 tests/similar_content.test.js 守的线）。
+ */
+const LOW_INFO_WEIGHT = 0.08;
 
 function norm(vector) {
   let sum = 0;
@@ -134,15 +140,19 @@ export function findSimilar(files, target, options = {}) {
     for (const token of tokenize(file?.location ?? "")) lowInfo.add(token);
   }
 
-  const targetVector = weightedVector(targetRaw, df, total, lowInfo);
+  // 语义向量与类型/位置向量分开算：余弦只看方向不看大小，
+  // 混在一起会让"同目录同类型"直接得到 1.000 分。
+  const targetVectors = scoreVectors(targetRaw, df, total, lowInfo);
 
   const scored = [];
   for (const file of list) {
     if (!file || file.id === target.id) continue;
 
     const raw = toVector(tokensOf(file, contentOf(file)));
-    const vector = weightedVector(raw, df, total, lowInfo);
-    const score = cosine(targetVector, vector);
+    const vectors = scoreVectors(raw, df, total, lowInfo);
+    const semanticScore = cosine(targetVectors.semantic, vectors.semantic);
+    const lowScore = cosine(targetVectors.low, vectors.low);
+    const score = Math.min(1, semanticScore + LOW_INFO_WEIGHT * lowScore);
     if (score <= 0) continue;
 
     // 共同词按 IDF 从高到低排：先展示"最有辨识度"的共同点

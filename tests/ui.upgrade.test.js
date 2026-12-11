@@ -14,6 +14,7 @@ import { createHash } from "node:crypto";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { tokenize as tokenizeFn } from "../src/core/text.js";
 import {
   search,
   buildLexicon,
@@ -61,6 +62,56 @@ function test(name, fn) {
     console.log(`✘ ${name}\n    ${String(error.message).split("\n")[0]}`);
   }
 }
+
+// ---------------------------------------------------------------- 分词兜底
+
+test("分词：词典未收录的常见词不再被整词丢弃", () => {
+  assert.deepEqual(tokenizeFn("软件"), ["软件"]);
+  assert.deepEqual(tokenizeFn("工具"), ["工具"]);
+  assert.deepEqual(tokenizeFn("24工具"), ["24", "工具"]);
+  const softEng = tokenizeFn("软件工程");
+  assert.ok(softEng.includes("软件") && softEng.includes("工程"), `应切出软件/工程，实际 ${softEng.join("/")}`);
+});
+
+test("分词兜底不能吃掉词典词（找工作用的简历 → 简历必须还在）", () => {
+  assert.ok(tokenizeFn("找工作用的简历").includes("简历"));
+  assert.ok(tokenizeFn("武汉工程大学").includes("工程"));
+});
+
+test("缩写：软工能搜到「24软工」和「软件工程」两类文件", () => {
+  const files = [
+    { id: "1", name: "24软工.xlsx", path: "1", location: "大一", type: "doc", sizeKB: 100, modifiedAt: "2026-01-01 10:00" },
+    { id: "2", name: "24级软件工程大学生职业发展作业.zip", path: "2", location: "大一", type: "zip", sizeKB: 900, modifiedAt: "2026-01-02 10:00" },
+    { id: "3", name: "无关文件.docx", path: "3", location: "大一", type: "doc", sizeKB: 50, modifiedAt: "2026-01-03 10:00" },
+  ];
+  const soft = search(files, "软工").results;
+  assert.ok(rankOf(soft, "24软工.xlsx") > 0, "含「软工」的文件应命中");
+  assert.ok(rankOf(soft, "24级软件工程大学生职业发展作业.zip") > 0, "缩写应扩展到「软件工程」");
+});
+
+test("混合串：tm24软工 能命中 24软工（tm 是噪声前缀）", () => {
+  const files = [
+    { id: "1", name: "24软工.xlsx", path: "1", location: "大一", type: "doc", sizeKB: 100, modifiedAt: "2026-01-01 10:00" },
+    { id: "2", name: "2024150982-陈俊谦-软件工程-职业规划报告.pdf", path: "2", location: "大一", type: "pdf", sizeKB: 300, modifiedAt: "2026-01-02 10:00" },
+  ];
+  const result = search(files, "tm24软工");
+  assert.ok(result.results.length > 0, "不该零命中");
+  assert.equal(result.results[0].file.name, "24软工.xlsx", "最匹配的应排第一");
+  assert.ok(result.results[0].matchedTokens.includes("软工"), "命中词里要有「软工」，不能只有 24");
+});
+
+test("检索：真实文件名里的「软件 / 工具」能被搜到", () => {
+  const files = [
+    { id: "a", name: "软件工程-职业规划报告.pdf", path: "a", location: "大一", type: "pdf", sizeKB: 1200, modifiedAt: "2026-01-11 10:00" },
+    { id: "b", name: "流程图的绘制工具及其选择.doc", path: "b", location: "大二", type: "doc", sizeKB: 300, modifiedAt: "2026-02-11 10:00" },
+    { id: "c", name: "24软件工具清单.xlsx", path: "c", location: "根目录", type: "doc", sizeKB: 500, modifiedAt: "2026-03-11 10:00" },
+  ];
+  assert.ok(rankOf(search(files, "软件").results, "软件工程-职业规划报告.pdf") > 0, "软件应命中");
+  assert.ok(rankOf(search(files, "工具").results, "流程图的绘制工具及其选择.doc") > 0, "工具应命中");
+  const both = search(files, "24工具").results;
+  assert.ok(both.length > 0, "混合中英文查询不该零命中");
+  assert.ok(both[0].file.name.includes("24软件工具"), "应优先命中同时含 24 和工具的文件");
+});
 
 // ---------------------------------------------------------------- 意图识别
 
