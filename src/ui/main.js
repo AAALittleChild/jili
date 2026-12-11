@@ -228,6 +228,17 @@ function showAiStatus(message) {
   box.textContent = message;
 }
 
+/** 帮助面板：快捷键、检索写法、隐私边界、已知限制 */
+function toggleHelpPanel() {
+  const panel = $("help");
+  if (!panel) return;
+  panel.hidden = !panel.hidden;
+  if (!panel.hidden) {
+    const slot = $("help-version");
+    if (slot) slot.textContent = `v${VERSION}`;
+  }
+}
+
 function saveAiSettings() {
   const config = {
     baseUrl: String($("ai-base").value ?? "").trim(),
@@ -671,6 +682,7 @@ function boot() {
   $("btn-content").addEventListener("click", runContentIndex);
   $("btn-rules").addEventListener("click", toggleRulesPanel);
   $("btn-ai").addEventListener("click", toggleAiPanel);
+  $("btn-help").addEventListener("click", toggleHelpPanel);
   $("btn-ai-save").addEventListener("click", saveAiSettings);
   $("ai-search").addEventListener("input", (event) => renderProviderList(event.target.value ?? ""));
   $("ai-providers").addEventListener("click", (event) => {
@@ -813,7 +825,8 @@ function boot() {
   // 注册 Service Worker：让每次打开都先向网络要最新版（离线时回落到缓存）。
   // 只在支持且是安全上下文时尝试，失败不影响页面使用。
   if (typeof navigator !== "undefined" && "serviceWorker" in navigator && typeof location !== "undefined" && location.protocol === "https:") {
-    navigator.serviceWorker.register("./sw.js").catch(() => {});
+    // 版本号带在查询串里，让 SW 的缓存随版本更新（见 sw.js 顶部注释）
+    navigator.serviceWorker.register(`./sw.js?v=${VERSION}`).catch(() => {});
   }
 
   // 异步恢复上次扫描；失败时保持示例数据可用

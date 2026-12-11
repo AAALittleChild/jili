@@ -483,6 +483,31 @@ code {
 
 .ai-empty { margin: 0; color: var(--muted); font-size: 12px; }
 
+/* 帮助面板 */
+.help-list {
+  margin: 6px 0 14px;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.9;
+}
+
+.help-list code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #0f1620;
+  color: var(--accent);
+  font-size: 11px;
+}
+
+.rules-slot h3 {
+  margin: 14px 0 4px;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.help-foot { margin: 10px 0 0; color: var(--line); font-size: 11px; }
+
 
 .ai-chip { color: var(--cyber-300, #9ad8ff); }
 

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 发布相关测试：版本号格式、Service Worker 的缓存清单是否指向真实存在的文件。
  *
  * 最后一条很重要——清单里写错一个路径，SW 安装就会整体失败（addAll 是全有或全无），
@@ -38,6 +38,23 @@ test("sw.js: 声明的每个资源都真实存在", () => {
     const target = asset === "" ? join(ROOT, "index.html") : join(ROOT, asset);
     assert.ok(existsSync(target), `清单里的 ./${asset} 不存在`);
   }
+});
+
+test("sw.js: 缓存名跟着版本号走，而不是写死", () => {
+  const sw = readFileSync(join(ROOT, "sw.js"), "utf8");
+
+  assert.ok(!sw.includes('"jiili-v1"'), "缓存名不该再写死 jiili-v1");
+  assert.ok(sw.includes("searchParams"), "应从注册时的查询串里读版本号");
+  assert.ok(sw.includes('"v"') || sw.includes("'v'"), "查询参数应为 v");
+  assert.ok(/caches\.delete/.test(sw), "activate 时应删除旧缓存");
+});
+
+test("main.js: 注册 SW 时带上版本号", () => {
+  const main = readFileSync(join(ROOT, "src/ui/main.js"), "utf8");
+  assert.ok(
+    main.includes("sw.js?v=${VERSION}"),
+    "注册地址应带 ?v=${VERSION}，否则旧缓存不会被清理",
+  );
 });
 
 test("sw.js: 是网络优先，而不是缓存优先", () => {

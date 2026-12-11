@@ -5,7 +5,13 @@
  * 缓存优先会让用户一直看到旧版本，只能靠无痕窗口绕过。
  * 网络优先 = 在线时永远是最新版，离线时仍然能用。
  */
-const CACHE = "jiili-v1";
+/**
+ * 缓存名跟着版本号走：注册时由页面把版本号带在查询串里（./sw.js?v=2026.12.11-9）。
+ * 版本一变就是新缓存，activate 时会把旧缓存全删掉——
+ * 否则改了 SW 逻辑，用户还会一直命中旧缓存。
+ */
+const CACHE_VERSION = new URL(self.location.href).searchParams.get("v") || "dev";
+const CACHE = `jiili-${CACHE_VERSION}`;
 
 const ASSETS = [
   "./",
