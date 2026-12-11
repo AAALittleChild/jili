@@ -59,12 +59,18 @@ test("main.js: 注册 SW 时带上版本号", () => {
 
 test("sw.js: 是网络优先，而不是缓存优先", () => {
   const sw = readFileSync(join(ROOT, "sw.js"), "utf8");
-  assert.ok(sw.includes("fetch(request)"), "应先请求网络");
+
+  assert.match(sw, /fetch\(request/, "应先请求网络");
   assert.ok(sw.includes("caches.match(request)"), "失败时回落到缓存");
   assert.ok(
-    sw.indexOf("fetch(request)") < sw.indexOf("caches.match(request)"),
+    sw.indexOf("fetch(request") < sw.indexOf("caches.match(request)"),
     "顺序必须是先网络后缓存",
   );
+});
+
+test("sw.js: 请求必须绕过 HTTP 强缓存，否则改样式用户看不到", () => {
+  const sw = readFileSync(join(ROOT, "sw.js"), "utf8");
+  assert.match(sw, /fetch\(request,\s*\{\s*cache:\s*"no-cache"\s*\}\)/, "应以 no-cache 强制校验");
 });
 
 test("sw.js: 资源清单包含版本文件与入口", () => {

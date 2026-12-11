@@ -866,23 +866,28 @@ function boot() {
 
   // 窄屏把次级操作收进「更多」，避免九个按钮铺满半屏
   // 左上角 ≡ 悬浮菜单：收纳所有次级功能
-  const closeMenu = () => {
+  // 显隐用内联样式而不是只靠 [hidden]：即使浏览器仍缓存着旧 CSS，
+  // 内联 display 的优先级也更高，菜单不会"常驻且收不起来"。
+  const setMenuVisible = (visible) => {
     const menu = $("menu");
     const backdrop = $("menu-backdrop");
-    if (menu) menu.hidden = true;
-    if (backdrop) backdrop.hidden = true;
-    setExpanded("btn-menu", false);
-    $("btn-menu").setAttribute?.("aria-label", "打开功能菜单");
+    if (menu) {
+      menu.hidden = !visible;
+      if (menu.style) menu.style.display = visible ? "grid" : "none";
+    }
+    if (backdrop) {
+      backdrop.hidden = !visible;
+      if (backdrop.style) backdrop.style.display = visible ? "block" : "none";
+    }
+    setExpanded("btn-menu", visible);
+    $("btn-menu").setAttribute?.("aria-label", visible ? "关闭功能菜单" : "打开功能菜单");
   };
 
-  const openMenu = () => {
-    const menu = $("menu");
-    const backdrop = $("menu-backdrop");
-    if (menu) menu.hidden = false;
-    if (backdrop) backdrop.hidden = false;
-    setExpanded("btn-menu", true);
-    $("btn-menu").setAttribute?.("aria-label", "关闭功能菜单");
-  };
+  const closeMenu = () => setMenuVisible(false);
+  const openMenu = () => setMenuVisible(true);
+
+  // 启动时先钉死一次，避免旧缓存里的样式让菜单默认展开
+  setMenuVisible(false);
 
   $("btn-menu").addEventListener("click", () => {
     const isOpen = $("menu").hidden === false;

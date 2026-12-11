@@ -63,9 +63,11 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // 网络优先：成功就顺手更新缓存；失败才回落到缓存
+  // 网络优先：成功就顺手更新缓存；失败才回落到缓存。
+  // cache: "no-cache" 强制向服务器校验，否则 GitHub Pages 的 10 分钟强缓存
+  // 会让用户一直看到旧样式（曾导致菜单"收不起来"）。
   event.respondWith(
-    fetch(request)
+    fetch(request, { cache: "no-cache" })
       .then((response) => {
         const copy = response.clone();
         caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => {});
