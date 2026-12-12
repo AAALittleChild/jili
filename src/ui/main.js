@@ -63,6 +63,9 @@ import { hasNative, scanDevice, pickTree, toRecords, lazyBlob, hasOcr, isImageNa
 import { nextIndex, clampIndex } from "./keys.js";
 import { VERSION } from "../version.js";
 import { diffScans, toSnapshot, loadSnapshot, saveSnapshot } from "./persist.js";
+import { writeTokensForFiles, loadIndexRecords, clearIndexRecords } from "./indexDb.js";
+import { recordsToTokenMap } from "../core/indexStore.js";
+import { tokenize } from "../core/text.js";
 
 const state = {
   files: SAMPLE_FILES,
@@ -92,6 +95,10 @@ const state = {
   scanSkipped: [],
   // 新 SW 接管后只自动刷新一次，避免循环
   swReloaded: false,
+  // 持久化的词表（id → tokens）：重启后靠它直接搜，不必重抽
+  contentTokens: null,
+  // 词表索引统计，供提示与清空使用
+  indexCounts: { total: 0, stale: 0, orphan: 0 },
   // 是否展开「检索过程」
   showReplay: false,
   // 文件 id → 正文（只在内存里，不落盘、不上传）
@@ -588,7 +595,12 @@ async function runSearch(query, options = {}) {
     }
   }
 
-  const result = search(state.files, query, { ...options, contents: state.contents, aiParsed });
+  const result = search(state.files, query, {
+    ...options,
+    contents: state.contents,
+    contentTokens: state.contentTokens,
+    aiParsed,
+  });
   state.result = result;
 
   // 记录最近搜索（只在真的搜到东西时记，避免堆积无效查询）
@@ -708,6 +720,8 @@ async function applyScan(files, source, truncated, blobs, skipped = []) {
       ? `新增 ${diff.added} · 变更 ${diff.changed} · 移除 ${diff.removed}`
       : `已索引 ${files.length} 个文件`,
   );
+  const counts = await hydrateIndex();
+  if (counts.total > 0) bits.push(`词表索引可用：${counts.total} 个文件可直接搜`);
   setNote(bits.join("；"));
   render();
 
@@ -716,6 +730,20 @@ async function applyScan(files, source, truncated, blobs, skipped = []) {
 }
 
 /** 打开页面时先尝试恢复上次扫描，避免「每次都从零开始」 */
+/**
+ * 从 IndexedDB 读回词表索引。
+ * 失效记录（文件大小/时间变了）与孤儿记录（文件不在了）会被丢掉——
+ * 宁可这次搜不到，也不要拿旧内容的词骗人。
+ */
+async function hydrateIndex() {
+  if (typeof indexedDB === "undefined") return { total: 0, stale: 0, orphan: 0 };
+  const records = await loadIndexRecords();
+  const { tokens, counts } = recordsToTokenMap(records, state.files);
+  state.contentTokens = tokens.size > 0 ? tokens : null;
+  state.indexCounts = counts;
+  return counts;
+}
+
 async function restore() {
   const snapshot = await loadSnapshot();
   if (!snapshot || !Array.isArray(snapshot.files) || snapshot.files.length === 0) return;
@@ -725,7 +753,11 @@ async function restore() {
   state.scanBase = snapshot.files;
   state.activeIndex = -1;
   const minutes = Math.max(0, Math.round((Date.now() - snapshot.scannedAt) / 60000));
-  setNote(`已恢复上次扫描：${snapshot.files.length} 个文件，${minutes} 分钟前`);
+  const counts = await hydrateIndex();
+  setNote(
+    `已恢复上次扫描：${snapshot.files.length} 个文件，${minutes} 分钟前` +
+      (counts.total > 0 ? `；词表索引 ${counts.total} 个文件可直接搜` : "；还没有词表索引，可点「抽正文」建立"),
+  );
   render();
 }
 
@@ -1042,6 +1074,18 @@ async function runContentIndex() {
   if (ocrCount > 0) bits.push(`其中 ${ocrCount} 个来自图片 OCR（本机识别）`);
   if (truncated > 0) bits.push(`${truncated} 个正文过长，只索引了前 40 页 / 2 万字（条目上会标出来）`);
   if (remaining > 0) bits.push(`还有 ${remaining} 个未处理，再点一次「抽正文」会接着抽`);
+  // 词表落盘：只写词，不写原文（策划书 7.2 的字段）
+  const fileList = state.files.filter((file) => contents.has(file.id));
+  const tokensById = new Map(
+    fileList.map((file) => [file.id, tokenize(String(contents.get(file.id) ?? ""))]),
+  );
+  const savedIndex = await writeTokensForFiles(fileList, tokensById);
+  if (savedIndex.ok && savedIndex.written > 0) {
+    state.contentTokens = tokensById;
+    bits.push(`词表已存本机（${savedIndex.written} 个文件，只存词不存原文），下次打开可直接搜`);
+  } else if (!savedIndex.ok) {
+    bits.push("词表未能写入本机存储（下次打开需重抽）");
+  }
   bits.push("正文只在内存中，不上传");
 
   setNote(bits.join(" · "));
@@ -1294,6 +1338,20 @@ function boot() {
     if (!picked || picked.length === 0) return;
     const { files, truncated, blobs } = filesFromInput(picked);
     await applyScan(files, "本地目录 · 浏览器目录选择", truncated, blobs);
+  });
+
+  $("btn-clear-index").addEventListener("click", async () => {
+    const ok = await clearIndexRecords();
+    state.contentTokens = null;
+    state.contents = new Map();
+    state.contentDone = new Set();
+    state.indexCounts = { total: 0, stale: 0, orphan: 0 };
+    setNote(
+      ok
+        ? "已清空词表索引：本机 IndexedDB 里不再有词条，内存里的正文也一并清除。"
+        : "清空失败：当前浏览器不支持 IndexedDB 或存储不可用。",
+    );
+    renderPanes();
   });
 
   $("btn-dup").addEventListener("click", runDuplicateCheck);

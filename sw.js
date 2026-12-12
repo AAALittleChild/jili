@@ -40,6 +40,8 @@ const ASSETS = [
   "./src/core/place.js",
   "./src/core/evalset.js",
   "./src/core/listView.js",
+  "./src/core/indexStore.js",
+  "./src/ui/indexDb.js",
   "./src/ui/extractWorker.js",
 ];
 

@@ -124,6 +124,13 @@ function contentTextOf(file, contents) {
   return contents[file.id] ?? "";
 }
 
+/** 预分词容器（id → string[]）读取：N1 持久化后只存词，没有原文 */
+function contentTokensOf(file, contentTokens) {
+  if (!contentTokens) return null;
+  const value = typeof contentTokens.get === "function" ? contentTokens.get(file.id) : contentTokens[file.id];
+  return Array.isArray(value) ? value : null;
+}
+
 /** 正文容器的廉价版本判据：Map 看 size，普通对象只能靠引用 */
 function contentsVersion(contents) {
   if (!contents) return 0;
@@ -134,10 +141,19 @@ function contentsVersion(contents) {
  * 把文件集一次性准备成「元数据 + 正文 token + 词频 + 倒排」。
  * 结果按文件数组缓存，正文容器换了对象或大小变了才重算。
  */
-function prepareDocs(list, contents) {
+function prepareDocs(list, contents, contentTokens = null) {
   const version = contentsVersion(contents);
+  const tokenVersion = contentsVersion(contentTokens);
   const cached = preparedCache.get(list);
-  if (cached && cached.contentsRef === contents && cached.contentVersion === version) return cached;
+  if (
+    cached &&
+    cached.contentsRef === contents &&
+    cached.contentVersion === version &&
+    cached.contentTokensRef === contentTokens &&
+    cached.contentTokensVersion === tokenVersion
+  ) {
+    return cached;
+  }
 
   const metaOf = new Map();
   const tfDocs = new Map();
@@ -150,7 +166,19 @@ function prepareDocs(list, contents) {
     metaOf.set(file.id, meta);
 
     const base = baseTokensCached(file, meta);
-    const extra = contents ? tokenize(contentTextOf(file, contents)).slice(0, MAX_CONTENT_TOKENS) : [];
+    // 两条入口，结果必须等价：
+    //  - 有原文（本次会话刚抽过）→ 现场分词
+    //  - 只有词（重启后从 IndexedDB 读回）→ 直接用预算好的 token
+    // 原文优先：它是最新的；没有原文（例如重启后只读回词表）就用词表。
+    // 注意空 Map 是 truthy，不能只看 contents 是否存在——
+    // 否则"重开 App 只有词表"这条路径会被静默跳过。
+    const text = contents ? contentTextOf(file, contents) : "";
+    const stored = contentTokensOf(file, contentTokens);
+    const extra = text
+      ? tokenize(text).slice(0, MAX_CONTENT_TOKENS)
+      : stored
+        ? stored.slice(0, MAX_CONTENT_TOKENS)
+        : [];
     const tokens = extra.length > 0 ? [...base, ...extra] : base;
 
     const baseSet = new Set(base);
@@ -165,6 +193,8 @@ function prepareDocs(list, contents) {
   const prepared = {
     contentsRef: contents,
     contentVersion: version,
+    contentTokensRef: contentTokens,
+    contentTokensVersion: tokenVersion,
     metaOf,
     tfDocs,
     contentOnly,
@@ -180,8 +210,8 @@ function prepareDocs(list, contents) {
  * 跑一次完整管线（不含反事实计算）。
  * @returns {{results:object[], stages:object[], note:string|null}}
  */
-function execute(list, parsed, terms, limit, contents) {
-  const prepared = prepareDocs(list, contents);
+function execute(list, parsed, terms, limit, contents, contentTokens) {
+  const prepared = prepareDocs(list, contents, contentTokens);
   const metaOf = prepared.metaOf;
   const hardMatch = (file) => {
     if (parsed.year && Number(String(file.modifiedAt).slice(0, 4)) !== parsed.year) return false;
@@ -283,12 +313,12 @@ function describeParsed(parsed) {
  * 反事实：哪个约束去掉之后会多出结果，多出几条。
  * 这是「为什么不在」那一半的解释——用户最需要、竞品最缺。
  */
-function buildAlternatives(list, parsed, terms, limit, baseCount, contents) {
+function buildAlternatives(list, parsed, terms, limit, baseCount, contents, contentTokens) {
   const out = [];
   for (const key of ["year", "month", "type", "minSizeKB", "maxSizeKB"]) {
     if (!parsed[key]) continue;
     const relaxed = { ...parsed, [key]: null };
-    const extra = execute(list, relaxed, terms, limit, contents).results.length - baseCount;
+    const extra = execute(list, relaxed, terms, limit, contents, contentTokens).results.length - baseCount;
     if (extra > 0) out.push({ drop: key, label: CONSTRAINT_LABELS[key](parsed[key]), extra });
   }
   return out.sort((a, b) => b.extra - a.extra);
@@ -341,6 +371,7 @@ export function search(files, query, options = {}) {
   const limit = options.limit ?? 12;
   const ignore = new Set(Array.isArray(options.ignore) ? options.ignore : []);
   const contents = options.contents ?? null;
+  const contentTokens = options.contentTokens ?? null;
   if (!normalize(query)) return { results: [], alternatives: [], stages: [], note: null };
 
   const parsed = parseQuery(query);
@@ -353,8 +384,8 @@ export function search(files, query, options = {}) {
   const terms = expand(tokenize(query));
   const list = Array.isArray(files) ? files : [];
 
-  const base = execute(list, merged, terms, limit, contents);
-  const alternatives = buildAlternatives(list, merged, terms, limit, base.results.length, contents);
+  const base = execute(list, merged, terms, limit, contents, contentTokens);
+  const alternatives = buildAlternatives(list, merged, terms, limit, base.results.length, contents, contentTokens);
 
   // 意图只写进「检索过程」的第一步，不参与打分：说出来的和跑出来的必须是同一件事
   const intent = classifyIntent(query);
