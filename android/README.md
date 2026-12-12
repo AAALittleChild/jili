@@ -1,0 +1,76 @@
+# 迹理 · Android 壳（手工构建，不用 Gradle）
+
+这是把网页应用装进 APK 的最小壳：**一个 WebView + 一个自建 https 源**。
+
+## 为什么不用 Gradle
+
+Gradle + AGP + Maven 依赖要 1 GB 以上，而这里只需要「加载网页 + 调用系统接口」。
+手工管线（`aapt2 → javac → d8 → zipalign → apksigner`）只依赖 `build-tools` 与 `platform/android.jar`，
+构建脚本可以提交进仓库，任何人拉下来都能复现。
+
+代价：**没有第三方库**。ML Kit 那种 AAR 依赖需要 Gradle 或手工解包，等要做 OCR 时再决定。
+
+## 前置
+
+| 项 | 要求 |
+|---|---|
+| JDK | **17**（PATH 上的 JDK 8 会直接报 `UnsupportedClassVersionError`） |
+| Android SDK | `build-tools;34.0.0` 与 `platforms;android-34` |
+| 环境变量 | `JAVA_HOME` 指向 JDK 17；`ANDROID_SDK_ROOT` 默认 `D:\android-sdk` |
+
+本机安装记录（已验证可构建）：
+
+```powershell
+# 1) JDK 17
+curl.exe -L -o jdk17.zip "https://api.adoptium.net/v3/binary/latest/17/ga/windows/x64/jdk/hotspot/normal/eclipse?project=jdk"
+# 2) 命令行工具（要 146MB；新版 sdkmanager 需要 Java 17）
+curl.exe -L -o cmdline-tools.zip "https://dl.google.com/android/repository/commandlinetools-win-11076708_latest.zip"
+# 3) SDK 组件
+$env:JAVA_HOME="D:\android-sdk\jdk17"
+"y`ny`ny`n" | D:\android-sdk\cmdline-tools\latest\bin\sdkmanager.bat --sdk_root=D:\android-sdk `
+  "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+```
+
+## 构建
+
+```powershell
+$env:JAVA_HOME="D:\android-sdk\jdk17"
+$env:ANDROID_SDK_ROOT="D:\android-sdk"
+node android/build.mjs
+```
+
+产物：`android/build/jiili-<版本>.apk`，同时生成 `android/build/apk-report.json`（含 SHA-256）。
+
+## 安装（自测）
+
+APK 用的是**调试签名**，不是发布签名——Android 需要允许「安装未知来源应用」。
+
+1. 把 `android/build/jiili-*.apk` 传到手机（微信文件传输助手 / 数据线 / adb）
+2. 手机上点开，允许浏览器或文件管理器「安装未知应用」
+3. 打开「迹理」
+
+## 设计要点
+
+### 为什么不用 `file://` 加载页面
+
+Chrome 会以 CORS 为由**拒绝执行 `file://` 下的 ES 模块**，而迹理的页面全是原生 ES Module。
+所以壳里用 `https://appassets.local/` 这个假域名，由 `shouldInterceptRequest` 从 assets 读文件返回，
+等价于官方 `WebViewAssetLoader`，但不引入任何依赖。
+
+### 为什么自己写 zip
+
+`aapt2` 在 Windows 上用 `-A` 加资源时会把条目名写成 `assets\www\index.html`（反斜杠），
+而 Android 的 AssetManager 只认 `/`——装上去所有页面都会 404。
+`android/zip.mjs` 用一个最小 zip 写入器重新打包，强制正斜杠，并且**输出可复现**（固定时间戳）。
+
+## 当前状态
+
+| 能力 | 状态 |
+|---|---|
+| 加载完整网页应用（检索/分级/报告/PDF 解析） | ✅ 已打进 APK |
+| 选择文件（系统文件选择器） | ✅ 走 WebView 的 file chooser 钩子（待真机验证） |
+| **自动扫描手机全盘** | ❌ 未实现（需要 MediaStore 桥接） |
+| ML Kit OCR（照片里的证件） | ❌ 未实现 |
+
+下一步：加 `@JavascriptInterface` 桥，用 MediaStore 列文件、用 SAF 读目录，
+让「体检」按钮直接扫手机，而不是让用户一个个挑。
