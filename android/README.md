@@ -78,6 +78,30 @@ node android/build.mjs
 2. **依赖版本要去重**：不同库会声明同一 artifact 的不同版本，全塞给 d8 会报
    "Type ... is defined multiple times"；`android/dedup-deps.mjs` 只保留最高版本。
 
+## 自检（没有真机时能做的最强验证）
+
+```powershell
+node android/verify.mjs
+```
+
+它静态验证 15 项，核心是**网页模块的 import 图**：从 `index.html` 出发逐层解析
+`from "./xxx.js"`，确认每个目标都在 APK 里——少一个文件，装上去就是白屏。
+
+当前结果（`v2026.12.12-3`，47.77 MB）：
+
+```
+✔ 包名 / launcher activity / minSdk 24 / targetSdk 34
+✔ 媒体读取权限已声明
+✔ ML Kit 初始化 provider（authorities = com.jiili.app.mlkitinitprovider）
+✔ 网页模块全部在包内（31 个模块）
+✔ PDF 解析器在包内
+✔ 原生库路径规范（4 个 .so，含 arm64-v8a）
+✔ ML Kit 模型在包内（25 个文件）
+✔ 签名有效（v2 + v3）
+```
+
+**这证明的是"包内自洽"，不等于"真机能跑"。** 运行时行为（权限弹窗、MediaStore 返回、OCR 初始化）必须真机验证。
+
 ## 安装（自测）
 
 APK 用的是**调试签名**，不是发布签名——Android 需要允许「安装未知来源应用」。
