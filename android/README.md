@@ -1,4 +1,4 @@
-# 迹理 · Android 壳（手工构建，不用 Gradle）
+﻿# 迹理 · Android 壳（手工构建，不用 Gradle）
 
 这是把网页应用装进 APK 的最小壳：**一个 WebView + 一个自建 https 源**。
 
@@ -63,14 +63,26 @@ Chrome 会以 CORS 为由**拒绝执行 `file://` 下的 ES 模块**，而迹理
 而 Android 的 AssetManager 只认 `/`——装上去所有页面都会 404。
 `android/zip.mjs` 用一个最小 zip 写入器重新打包，强制正斜杠，并且**输出可复现**（固定时间戳）。
 
+## 原生能力（JS ↔ Java 桥）
+
+| JS 侧 | Java 方法 | 作用 |
+|---|---|---|
+| `scanDevice()` | `scanMedia()` | 扫 MediaStore，返回文件名/路径/大小/时间/类型（最多 5000 个） |
+| `pickTree()` | `pickTree()` + `listTree(uri)` | 系统目录授权（SAF），递归列出目录（最多 8 层） |
+| `lazyBlob(uri)` | `readBase64(uri, max)` | 真要抽正文时才读字节（上限 8MB），避免一次性全读 |
+| — | `hasPermission()` / `requestPermission()` | 运行时权限（Android 13+ 用 READ_MEDIA_*，更低版本用 READ_EXTERNAL_STORAGE） |
+
+**只读**：桥没有任何写入、删除、上传接口。
+
 ## 当前状态
 
 | 能力 | 状态 |
 |---|---|
-| 加载完整网页应用（检索/分级/报告/PDF 解析） | ✅ 已打进 APK |
-| 选择文件（系统文件选择器） | ✅ 走 WebView 的 file chooser 钩子（待真机验证） |
-| **自动扫描手机全盘** | ❌ 未实现（需要 MediaStore 桥接） |
-| ML Kit OCR（照片里的证件） | ❌ 未实现 |
+| 加载完整网页应用（检索/分级/报告/PDF 解析） | ✅ 已打进 APK（49 个条目，资源路径已规范化） |
+| 选择文件（WebView file chooser 钩子） | ✅ 已接（`onShowFileChooser` + 多选） |
+| **扫描手机全盘（MediaStore）** | ✅ 已实现（待真机验证） |
+| **系统目录授权（SAF）** | ✅ 已实现（待真机验证） |
+| ML Kit OCR（照片里的证件） | ❌ 未实现（需要 Gradle 或手工解包 AAR） |
 
-下一步：加 `@JavascriptInterface` 桥，用 MediaStore 列文件、用 SAF 读目录，
-让「体检」按钮直接扫手机，而不是让用户一个个挑。
+**注意**：以上原生能力**只在真机上才有效**。`node tests/ui.native.test.js` 用假桥验证了网页侧逻辑，
+但桥的 Java 实现只有装到手机上才算真正跑过。

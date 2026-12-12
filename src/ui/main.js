@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 界面装配：只负责「读事件 → 调内核 → 用 view 渲染」。
  * 没有框架，没有构建步骤，浏览器直接跑 ES 模块。
  */
@@ -59,6 +59,7 @@ import {
 } from "./view.js";
 import { pickDirectory, supportsDirectoryPicker, filesFromInput, isMobileBrowser } from "./adapters.js";
 import { extractPdfFromBrowser } from "./pdfjs.js";
+import { hasNative, scanDevice, pickTree, toRecords, lazyBlob } from "./native.js";
 import { nextIndex, clampIndex } from "./keys.js";
 import { VERSION } from "../version.js";
 import { diffScans, toSnapshot, loadSnapshot, saveSnapshot } from "./persist.js";
@@ -1042,14 +1043,81 @@ function configurePicker() {
   const fileButton = $("btn-pick");
 
   if (fileButton) {
-    fileButton.textContent = "选择文件（多选）";
-    fileButton.title = "手机 / 桌面都能用；需要保留目录结构时用「选文件夹」";
+    fileButton.textContent = hasNative() ? "扫描手机" : "选择文件（多选）";
+    fileButton.title = hasNative()
+      ? "读取手机里的文件清单（只读，不上传）"
+      : "手机 / 桌面都能用；需要保留目录结构时用「选文件夹」";
   }
 
-  // 「选文件夹」只在桌面 Chrome/Edge 出现，避免手机点了没反应
   if (dirButton) {
-    dirButton.hidden = !(supportsDirectoryPicker() && !isMobileBrowser());
+    if (hasNative()) {
+      // 装进 APK 后，「选文件夹」走系统目录授权（SAF），保留目录结构
+      dirButton.hidden = false;
+      dirButton.textContent = "选文件夹…";
+      dirButton.title = "用系统目录授权读某个文件夹（保留目录结构）";
+    } else {
+      // 浏览器里：只有桌面 Chrome/Edge 有目录能力
+      dirButton.hidden = !(supportsDirectoryPicker() && !isMobileBrowser());
+    }
   }
+}
+
+/**
+ * 扫描手机（MediaStore）：只拿元数据，正文按需再取。
+ * 数据边界：桥只读不写，扫到的清单只存在本机内存。
+ */
+async function runNativeScan() {
+  setNote("正在读取手机文件清单…");
+  const result = await scanDevice();
+
+  if (result.error) {
+    setNote(result.error === "no-native" ? "当前环境没有原生桥，请用「选择文件」。" : `扫描失败：${result.message ?? result.error}`);
+    return;
+  }
+
+  const files = toRecords(result.files, "手机扫描");
+  if (files.length === 0) {
+    setNote("没有读到文件。请确认已授予媒体读取权限，或换「选文件夹」试试。");
+    return;
+  }
+
+  // 正文按需读取：只有真的抽正文时才会通过桥取字节
+  const blobs = new Map();
+  for (const item of result.files ?? []) {
+    if (!item?.uri) continue;
+    blobs.set(item.uri, lazyBlob(item.uri, item.sizeKB));
+  }
+
+  await applyScan(files, "手机扫描 · MediaStore", Boolean(result.truncated), blobs);
+}
+
+/** 用系统目录授权（SAF）读一个文件夹，保留目录结构 */
+async function runNativeTree() {
+  setNote("请选择要读取的文件夹…");
+  const result = await pickTree();
+
+  if (result.canceled) {
+    setNote("已取消选择文件夹。");
+    return;
+  }
+  if (result.error) {
+    setNote(`读取文件夹失败：${result.message ?? result.error}`);
+    return;
+  }
+
+  const files = toRecords(result.files, "手机文件夹");
+  if (files.length === 0) {
+    setNote("这个文件夹里没有读到文件。");
+    return;
+  }
+
+  const blobs = new Map();
+  for (const item of result.files ?? []) {
+    if (!item?.uri) continue;
+    blobs.set(item.uri, lazyBlob(item.uri, item.sizeKB));
+  }
+
+  await applyScan(files, "手机文件夹 · 系统目录授权", false, blobs);
 }
 
 /** 在 App 内置浏览器里打开时，说明限制并给出「复制链接」的出路 */
@@ -1155,11 +1223,19 @@ function boot() {
 
   // 主入口：多选文件（手机 / 桌面都可靠）
   $("btn-pick").addEventListener("click", () => {
+    if (hasNative()) {
+      runNativeScan();
+      return;
+    }
     $("file-input").click();
   });
 
-  // 次入口：整个文件夹（仅桌面 Chrome/Edge 出现）
+  // 次入口：整个文件夹（桌面走 FSA；装进 APK 走 SAF）
   $("btn-pick-dir").addEventListener("click", async () => {
+    if (hasNative()) {
+      await runNativeTree();
+      return;
+    }
     if (!supportsDirectoryPicker()) {
       $("dir-input").click();
       return;
