@@ -1,11 +1,11 @@
 {
-  "version": "2026.12.12-2",
-  "apk": "android\\build\\jiili-2026.12.12-2.apk",
-  "bytes": 728690,
-  "sha256": "77839348861640dc3e726943d8c1b83db40dc1c892751d6a461c385b405bd0a9",
+  "version": "2026.12.12-3",
+  "apk": "android\\build\\jiili-2026.12.12-3.apk",
+  "bytes": 50093597,
+  "sha256": "4807d3fbc3ef096f94a8913da8a5493b960a8729a3a97f83d69a3f822af1b525",
   "package": "com.jiili.app",
-  "versionName": "2026.12.12-2",
+  "versionName": "2026.12.12-3",
   "sdkVersion": "24",
   "targetSdk": "34",
-  "builtAt": "2026-12-12T11:31:39.722Z"
+  "builtAt": "2026-12-12T11:37:51.009Z"
 }

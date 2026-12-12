@@ -15,6 +15,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import zlib from "node:zlib";
 import { readZipEntries } from "../src/core/textExtract.js";
 import { writeZip } from "./zip.mjs";
+import { dedupeJars } from "./dedup-deps.mjs";
 import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -25,6 +26,9 @@ const SDK = process.env.ANDROID_SDK_ROOT || "D:\\android-sdk";
 const JAVA_HOME = process.env.JAVA_HOME || join(SDK, "jdk17");
 const BT = join(SDK, "build-tools", "34.0.0");
 const ANDROID_JAR = join(SDK, "platforms", "android-34", "android.jar");
+// ML Kit 的 AAR 已由 android/fetch-mlkit.mjs 解到这里的 jars/jni/assets
+const DEPS = process.env.MLKIT_DEPS || "D:\\android-sdk\\mlkit\\deps";
+const HAS_MLKIT = existsSync(join(DEPS, "jars"));
 
 const exe = (name) => join(BT, name);
 const java = (name) => join(JAVA_HOME, "bin", name);
@@ -35,7 +39,7 @@ const jar = (name) => join(BT, "lib", name);
  * 所以直接 java -cp <jar> <主类> 调用，参数由 spawn 原样传递。
  */
 const runJar = (jarName, mainClass, args) =>
-  run(java("java.exe"), ["-cp", jar(jarName), mainClass, ...args]);
+  run(java("java.exe"), ["-Xmx3g", "-cp", jar(jarName), mainClass, ...args]);
 
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, { stdio: "pipe", encoding: "utf8", ...options });
@@ -122,10 +126,13 @@ const sources = walk(join(HERE, "java"), (file) => file.endsWith(".java"))
   .concat(walk(join(BUILD, "gen"), (file) => file.endsWith(".java")));
 const classesDir = join(BUILD, "classes");
 mkdirSync(classesDir, { recursive: true });
+const depJars = HAS_MLKIT ? dedupeJars(readdirSync(join(DEPS, "jars")).filter((n) => n.endsWith(".jar"))).kept.map((n) => join(DEPS, "jars", n)) : [];
+const classpath = [ANDROID_JAR, ...depJars].join(";");
+
 run(java("javac.exe"), [
   "-encoding", "UTF-8",
   "--release", "11",
-  "-classpath", ANDROID_JAR,
+  "-classpath", classpath,
   "-d", classesDir,
   ...sources,
 ]);
@@ -135,7 +142,13 @@ console.log(`Java 编译完成：${sources.length} 个源文件`);
 const dexDir = join(BUILD, "dex");
 mkdirSync(dexDir, { recursive: true });
 const classFiles = walk(classesDir, (file) => file.endsWith(".class"));
-runJar("d8.jar", "com.android.tools.r8.D8", ["--release", "--lib", ANDROID_JAR, "--output", dexDir, ...classFiles]);
+runJar("d8.jar", "com.android.tools.r8.D8", [
+  "--release",
+  "--lib", ANDROID_JAR,
+  "--output", dexDir,
+  ...classFiles,
+  ...depJars,
+]);
 console.log("dex 生成完成");
 
 // ---------------------------------------------------------------- 5. 重新打包（保证路径用正斜杠）
@@ -156,6 +169,24 @@ const rebuilt = join(BUILD, "packed.apk");
   // classes.dex
   for (const file of walk(dexDir, (item) => item.endsWith(".dex"))) {
     entries.push({ name: relative(dexDir, file).replace(/\\/g, "/"), data: readFileSync(file), store: true });
+  }
+
+  // ML Kit 的模型文件（bundled 模型就藏在这里）
+  if (HAS_MLKIT && existsSync(join(DEPS, "assets"))) {
+    for (const file of walk(join(DEPS, "assets"), () => true)) {
+      const name = "assets/" + relative(join(DEPS, "assets"), file).replace(/\\/g, "/");
+      entries.push({ name, data: readFileSync(file) });
+    }
+  }
+
+  // ML Kit 的原生库
+  if (HAS_MLKIT && existsSync(join(DEPS, "jni"))) {
+    for (const file of walk(join(DEPS, "jni"), (item) => item.endsWith(".so"))) {
+      // 解包时保留了 AAR 里的 jni/ 前缀，这里要剥掉：APK 内必须是 lib/<abi>/xxx.so
+      const rel = relative(join(DEPS, "jni"), file).replace(/\\/g, "/").replace(/^jni\//, "");
+      const name = rel.startsWith("lib/") ? rel : "lib/" + rel;
+      entries.push({ name, data: readFileSync(file), store: true });
+    }
   }
 
   writeFileSync(rebuilt, writeZip(entries));

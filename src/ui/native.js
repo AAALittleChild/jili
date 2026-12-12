@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 原生桥的网页侧适配层。
  *
  * 只有装进 APK（WebView 壳）时才存在 window.JiiliBridge；
@@ -12,6 +12,32 @@ import { mapType } from "../core/rules.js";
 /** 桥是否可用 */
 export function hasNative() {
   return typeof window !== "undefined" && Boolean(window.JiiliBridge);
+}
+
+/** OCR 桥（ML Kit 中文识别）是否可用 */
+export function hasOcr() {
+  return typeof window !== "undefined" && Boolean(window.JiiliOcr);
+}
+
+/** 这些扩展名可以交给 OCR（图片没有文字层，只能看图） */
+export function isImageName(name) {
+  return /\.(jpe?g|png|webp|bmp|gif|heic|heif)$/i.test(String(name ?? ""));
+}
+
+/**
+ * 识别一张图片里的文字（仅 APK 内可用；全程本机）。
+ * @param {string} uri
+ * @returns {Promise<{text:string, error?:string, message?:string}>}
+ */
+export async function ocrImage(uri) {
+  if (!hasOcr()) return { text: "", error: "no-ocr" };
+  try {
+    const data = parseNative(window.JiiliOcr.recognize(uri));
+    if (data.error) return { text: "", error: data.error, message: data.message };
+    return { text: String(data.text ?? "") };
+  } catch (error) {
+    return { text: "", error: "ocr", message: String(error) };
+  }
 }
 
 function bridge() {

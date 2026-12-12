@@ -51,6 +51,33 @@ Get-FileHash .\jiili-2026.12.12-2.apk -Algorithm SHA256
 # 应等于 apk-latest.json 里的 sha256
 ```
 
+## ML Kit OCR（手工解包 AAR）
+
+没有 Gradle，所以要自己解 AAR：
+
+```powershell
+node android/fetch-mlkit.mjs "D:\android-sdk\mlkit\deps"
+```
+
+它会递归解析 POM、下载传递依赖（约 32 MB），把每个 AAR 拆成：
+- `jars/` → `classes.jar`（d8 会合并进 dex）
+- `jni/` → `.so`（APK 里放到 `lib/<abi>/`）
+- `assets/` → ML Kit 模型（APK 里放到 `assets/`）
+
+然后构建时自动带上（`build.mjs` 检测到 `MLKIT_DEPS` 就用）：
+
+```powershell
+$env:MLKIT_DEPS="D:\android-sdk\mlkit\deps"
+node android/build.mjs
+```
+
+### 手工管线要特别注意的两件事
+
+1. **AAR 的 manifest 不会自动合并**：ML Kit 需要 `MlKitInitProvider` 才能初始化，
+   所以 `AndroidManifest.xml` 里手动声明了它（authorities 用固定包名）。
+2. **依赖版本要去重**：不同库会声明同一 artifact 的不同版本，全塞给 d8 会报
+   "Type ... is defined multiple times"；`android/dedup-deps.mjs` 只保留最高版本。
+
 ## 安装（自测）
 
 APK 用的是**调试签名**，不是发布签名——Android 需要允许「安装未知来源应用」。
@@ -92,7 +119,7 @@ Chrome 会以 CORS 为由**拒绝执行 `file://` 下的 ES 模块**，而迹理
 | 选择文件（WebView file chooser 钩子） | ✅ 已接（`onShowFileChooser` + 多选） |
 | **扫描手机全盘（MediaStore）** | ✅ 已实现（待真机验证） |
 | **系统目录授权（SAF）** | ✅ 已实现（待真机验证） |
-| ML Kit OCR（照片里的证件） | ❌ 未实现（需要 Gradle 或手工解包 AAR） |
+| **ML Kit OCR（照片里的证件/银行卡）** | ✅ 已接入（bundled 模型，47.8 MB 包内含全部模型）；待真机验证 |
 
 **注意**：以上原生能力**只在真机上才有效**。`node tests/ui.native.test.js` 用假桥验证了网页侧逻辑，
 但桥的 Java 实现只有装到手机上才算真正跑过。

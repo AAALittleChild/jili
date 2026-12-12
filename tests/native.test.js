@@ -1,10 +1,10 @@
-/**
+﻿/**
  * 原生桥适配层测试。
  *
  * 这些函数在浏览器里也会被加载（只是桥不存在），所以必须做到"没有桥也不出错"。
  */
 import assert from "node:assert/strict";
-import { parseNative, locationOf, toRecords, lazyBlob, hasNative } from "../src/ui/native.js";
+import { parseNative, locationOf, toRecords, lazyBlob, hasNative, hasOcr, isImageName, ocrImage } from "../src/ui/native.js";
 
 let pass = 0;
 const failures = [];
@@ -60,6 +60,22 @@ await test("lazyBlob：没有桥时报错，而不是静默返回空内容", asy
   const blob = lazyBlob("content://x/1", 10);
   assert.equal(blob.size, 10 * 1024);
   await assert.rejects(() => blob.arrayBuffer(), /./, "没有桥时应抛错");
+});
+
+await test("isImageName：只把图片扩展名当成图片", () => {
+  for (const name of ["a.jpg", "b.JPEG", "c.png", "d.webp", "e.heic"]) {
+    assert.equal(isImageName(name), true, `${name} 应识别为图片`);
+  }
+  for (const name of ["a.pdf", "b.docx", "c.txt", "d.mp4", ""]) {
+    assert.equal(isImageName(name), false, `${name} 不该被当成图片`);
+  }
+});
+
+await test("没有 OCR 桥时，ocrImage 如实返回 no-ocr", async () => {
+  assert.equal(hasOcr(), false);
+  const result = await ocrImage("content://x/1");
+  assert.equal(result.error, "no-ocr");
+  assert.equal(result.text, "");
 });
 
 console.log(`\n${pass} passed, ${failures.length} failed`);

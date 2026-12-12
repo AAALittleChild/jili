@@ -59,7 +59,7 @@ import {
 } from "./view.js";
 import { pickDirectory, supportsDirectoryPicker, filesFromInput, isMobileBrowser } from "./adapters.js";
 import { extractPdfFromBrowser } from "./pdfjs.js";
-import { hasNative, scanDevice, pickTree, toRecords, lazyBlob } from "./native.js";
+import { hasNative, scanDevice, pickTree, toRecords, lazyBlob, hasOcr, isImageName, ocrImage } from "./native.js";
 import { nextIndex, clampIndex } from "./keys.js";
 import { VERSION } from "../version.js";
 import { diffScans, toSnapshot, loadSnapshot, saveSnapshot } from "./persist.js";
@@ -956,6 +956,7 @@ async function runContentIndex() {
   let unsupported = 0;
   let failed = 0;
   let rough = 0;
+  let ocrCount = 0;
   let truncated = 0;
 
   const plan = planBatches(pending.length, CONTENT_BATCH, MAX_CONTENT_FILES);
@@ -977,6 +978,20 @@ async function runContentIndex() {
       }
 
       try {
+        // 图片没有文字层，只能交给 OCR（仅 APK 内、ML Kit 可用时）
+        if (hasOcr() && isImageName(file.name)) {
+          const ocr = await ocrImage(file.id);
+          if (!ocr.error && String(ocr.text ?? "").trim()) {
+            contents.set(file.id, String(ocr.text).trim());
+            ok += 1;
+            ocrCount += 1;
+          } else {
+            unsupported += 1;
+          }
+          done.add(file.id);
+          continue;
+        }
+
         const bytes = new Uint8Array(await blob.arrayBuffer());
         const isPdf = /\.pdf$/i.test(file.name);
         let result = null;
@@ -1024,6 +1039,7 @@ async function runContentIndex() {
   if (unsupported > 0) bits.push(`${unsupported} 个不支持（无文本/扫描件等）`);
   if (failed > 0) bits.push(`${failed} 个读取失败`);
   if (rough > 0) bits.push(`其中 ${rough} 个是旧版 .doc/.xls 粗提取，可能有遗漏`);
+  if (ocrCount > 0) bits.push(`其中 ${ocrCount} 个来自图片 OCR（本机识别）`);
   if (truncated > 0) bits.push(`${truncated} 个正文过长，只索引了前 40 页 / 2 万字（条目上会标出来）`);
   if (remaining > 0) bits.push(`还有 ${remaining} 个未处理，再点一次「抽正文」会接着抽`);
   bits.push("正文只在内存中，不上传");

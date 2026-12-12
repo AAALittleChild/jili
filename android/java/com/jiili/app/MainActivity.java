@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
     private JiiliBridge bridge;
+    private OcrBridge ocr;
 
     static void deliver(Activity activity, String event, String json) {
         if (current == null || current.web == null) return;
@@ -78,6 +79,9 @@ public class MainActivity extends Activity {
 
         bridge = new JiiliBridge(this);
         web.addJavascriptInterface(bridge, JiiliBridge.NAME);
+
+        ocr = new OcrBridge(this);
+        web.addJavascriptInterface(ocr, "JiiliOcr");
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -201,6 +205,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (current == this) current = null;
+        if (ocr != null) ocr.close();
         super.onDestroy();
     }
 }

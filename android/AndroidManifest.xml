@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.jiili.app"
     android:versionCode="1"
@@ -18,6 +18,14 @@
         android:allowBackup="false"
         android:usesCleartextTraffic="false"
         android:hardwareAccelerated="true">
+
+        <!-- ML Kit 需要这个 ContentProvider 在进程启动时初始化上下文；
+             手工管线不合并 AAR 的 manifest，所以要自己声明 -->
+        <provider
+            android:name="com.google.mlkit.common.internal.MlKitInitProvider"
+            android:authorities="com.jiili.app.mlkitinitprovider"
+            android:exported="false"
+            android:initOrder="99" />
 
         <activity
             android:name=".MainActivity"
