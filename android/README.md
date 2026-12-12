@@ -41,6 +41,16 @@ node android/build.mjs
 
 产物：`android/build/jiili-<版本>.apk`，同时生成 `android/build/apk-report.json`（含 SHA-256）。
 
+## 产物核对
+
+每次构建会把版本、大小、SHA-256 写进 `android/apk-latest.json`（随仓库提交），
+安装前可以核对：
+
+```powershell
+Get-FileHash .\jiili-2026.12.12-2.apk -Algorithm SHA256
+# 应等于 apk-latest.json 里的 sha256
+```
+
 ## 安装（自测）
 
 APK 用的是**调试签名**，不是发布签名——Android 需要允许「安装未知来源应用」。

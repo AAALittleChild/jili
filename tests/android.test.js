@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Android 打包管线测试。
  *
  * 重点测我们自写的 zip 写入器：APK 的 assets 路径必须是正斜杠，
@@ -64,6 +64,14 @@ await test("AndroidManifest 的包名与 SDK 范围正确", () => {
   assert.match(manifest, /minSdkVersion="24"/, "最低支持 Android 7");
   assert.match(manifest, /targetSdkVersion="34"/, "目标 API 34");
   assert.ok(manifest.includes("READ_MEDIA_IMAGES"), "需要媒体读取权限");
+});
+
+await test("仓库里记录了 APK 的版本与 SHA-256（可核对）", () => {
+  const report = JSON.parse(readFileSync(join(ROOT, "android", "apk-latest.json"), "utf8"));
+  assert.match(report.sha256, /^[0-9a-f]{64}$/, "SHA-256 应是 64 位十六进制");
+  assert.ok(report.bytes > 100000, "APK 体积应合理");
+  assert.equal(report.package, "com.jiili.app");
+  assert.match(report.versionName, /^\d{4}\.\d{2}\.\d{2}-\d+$/, "版本号格式应与网页一致");
 });
 
 await test("构建脚本从网页版本号取版本，避免两边不一致", () => {

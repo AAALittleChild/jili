@@ -209,6 +209,12 @@ const summary = {
 };
 
 writeFileSync(join(BUILD, "apk-report.json"), JSON.stringify(summary, null, 2), "utf8");
+// 同时写一份进仓库：安装说明里的 SHA-256 必须能被人核对
+writeFileSync(
+  join(HERE, "apk-latest.json"),
+  JSON.stringify({ ...summary, builtAt: new Date().toISOString() }, null, 2) + "\n",
+  "utf8",
+);
 console.log("");
 console.log("APK 构建完成");
 console.log(`  路径   ${summary.apk}`);
